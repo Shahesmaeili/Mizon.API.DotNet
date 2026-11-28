@@ -7,10 +7,10 @@ public sealed class PeerMediaManifestOperation : MizonApiRequest<MediaRequest, P
 {
     public PeerMediaManifestOperation(MediaRequest request) : base(HttpMethod.GET, Endpoints.Medias.PeerManifest, request)
     {
+        ClientCacheStrategy = ClientCacheStrategy.Disabled;
         RequestQueryString = $"?MediaPublicId={request.MediaPublicId:D}";
         RequestJsonTypeInfo = MusicLibraryJsonContext.Default.BaseApiRequestMediaRequest;
         ResponseJsonTypeInfo = MusicLibraryJsonContext.Default.BaseApiResponsePeerMediaManifestResponse;
         CallTimeoutDuration = TimeSpan.FromSeconds(2);
-        MaximumClientCacheDuration = TimeSpan.FromSeconds(30);
     }
 }

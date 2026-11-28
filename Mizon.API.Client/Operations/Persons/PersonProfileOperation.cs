@@ -8,7 +8,9 @@ public sealed class PersonProfileOperation : MizonApiRequest<PersonProfileReques
     public PersonProfileOperation(PersonProfileRequest request)
         : base(HttpMethod.GET, Endpoints.Persons.PersonProfile, request)
     {
-        ClientCacheStrategy = ClientCacheStrategy.Disabled;
+        ClientCacheStrategy = ClientCacheStrategy.Enabled;
+        MaximumClientCacheDuration = TimeSpan.FromSeconds(8);
+        CacheDependencies = ClientCacheDomain.MusicContent | ClientCacheDomain.MusicCounters | ClientCacheDomain.Profiles | ClientCacheDomain.Relationships;
         RequestQueryString = $"?PersonPublicId={request.PersonPublicId:D}";
         RequestJsonTypeInfo = PersonJsonContext.Default.BaseApiRequestPersonProfileRequest;
         ResponseJsonTypeInfo = PersonJsonContext.Default.BaseApiResponsePersonProfileResponse;

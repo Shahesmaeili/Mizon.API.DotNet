@@ -7,9 +7,12 @@ public sealed class MusicStoriesOperation : MizonApiRequest<MusicStoriesRequest,
 {
     public MusicStoriesOperation(MusicStoriesRequest request) : base(HttpMethod.GET, Endpoints.Stories.MusicStories, request)
     {
+        ClientCacheStrategy = ClientCacheStrategy.Enabled;
+        MaximumClientCacheDuration = TimeSpan.FromSeconds(3);
+        RequireServerCacheDeadline = true;
+        CacheDependencies = ClientCacheDomain.Stories | ClientCacheDomain.Profiles | ClientCacheDomain.Relationships;
         RequestQueryString = $"?MusicPublicId={request.MusicPublicId:D}";
         RequestJsonTypeInfo = StoryPlaybackJsonContext.Default.BaseApiRequestMusicStoriesRequest;
         ResponseJsonTypeInfo = StoryPlaybackJsonContext.Default.BaseApiResponseStoriesResponse;
-        MaximumClientCacheDuration = TimeSpan.FromSeconds(10);
     }
 }

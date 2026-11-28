@@ -4,9 +4,10 @@ public sealed class MusicReactionTypesOperation : MizonApiRequest<MusicReactionT
 {
     public MusicReactionTypesOperation(MusicReactionTypesRequest request) : base(HttpMethod.GET, Endpoints.Musics.MusicReactionTypes, request)
     {
+        ClientCacheStrategy = ClientCacheStrategy.Enabled;
+        MaximumClientCacheDuration = TimeSpan.FromMinutes(15);
         RequestQueryString = string.Empty;
         RequestJsonTypeInfo = MusicReactionsJsonContext.Default.BaseApiRequestMusicReactionTypesRequest;
         ResponseJsonTypeInfo = MusicReactionsJsonContext.Default.BaseApiResponseMusicReactionTypesResponse;
-        MaximumClientCacheDuration = TimeSpan.FromSeconds(60);
     }
 }

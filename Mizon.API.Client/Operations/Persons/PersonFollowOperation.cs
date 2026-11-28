@@ -9,6 +9,7 @@ public sealed class PersonFollowOperation : MizonApiRequest<PersonFollowRequest,
         : base(HttpMethod.POST, Endpoints.Persons.PersonFollow, request)
     {
         ClientCacheStrategy = ClientCacheStrategy.Disabled;
+        InvalidatedCacheDomains = ClientCacheDomain.Relationships;
         RequestJsonTypeInfo = PersonJsonContext.Default.BaseApiRequestPersonFollowRequest;
         ResponseJsonTypeInfo = PersonJsonContext.Default.BaseApiResponsePersonFollowResponse;
     }

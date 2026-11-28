@@ -8,7 +8,9 @@ public sealed class FeaturedPersonsOperation : MizonApiRequest<FeaturedPersonsRe
     public FeaturedPersonsOperation(FeaturedPersonsRequest request)
         : base(HttpMethod.GET, Endpoints.Persons.FeaturedPersons, request)
     {
-        ClientCacheStrategy = ClientCacheStrategy.Disabled;
+        ClientCacheStrategy = ClientCacheStrategy.Enabled;
+        MaximumClientCacheDuration = TimeSpan.FromSeconds(8);
+        CacheDependencies = ClientCacheDomain.MusicContent | ClientCacheDomain.MusicCounters | ClientCacheDomain.Profiles | ClientCacheDomain.Relationships | ClientCacheDomain.Following;
         RequestQueryString = $"?TypeCode={Uri.EscapeDataString(request.TypeCode ?? string.Empty)}";
         RequestJsonTypeInfo = PersonJsonContext.Default.BaseApiRequestFeaturedPersonsRequest;
         ResponseJsonTypeInfo = PersonJsonContext.Default.BaseApiResponseFeaturedPersonsResponse;

@@ -5,6 +5,7 @@ public sealed class ClientMoodOperation : MizonApiRequest<ClientMoodRequest, Cli
     public ClientMoodOperation(ClientMoodRequest request) : base(HttpMethod.POST, Endpoints.Clients.ClientMood, request)
     {
         ClientCacheStrategy = ClientCacheStrategy.Disabled;
+        InvalidatedCacheDomains = ClientCacheDomain.Profiles;
         RequestJsonTypeInfo = ClientMoodJsonContext.Default.BaseApiRequestClientMoodRequest;
         ResponseJsonTypeInfo = ClientMoodJsonContext.Default.BaseApiResponseClientMoodResponse;
     }

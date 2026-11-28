@@ -4,7 +4,11 @@ public sealed class MusicLibraryOperation : MizonApiRequest<MusicLibraryRequest,
 {
     public MusicLibraryOperation(MusicLibraryRequest request) : base(HttpMethod.POST, Endpoints.Musics.MusicLibrary, request)
     {
-        ClientCacheStrategy = ClientCacheStrategy.Disabled;
+        ClientCacheStrategy = ClientCacheStrategy.Enabled;
+        MaximumClientCacheDuration = TimeSpan.FromSeconds(6);
+        IsReadOnlyPost = true;
+        CompressionMethod = CompressionMethod.None;
+        CacheDependencies = ClientCacheDomain.Playlists | ClientCacheDomain.MusicContent;
         RequestJsonTypeInfo = MusicLibraryJsonContext.Default.BaseApiRequestMusicLibraryRequest;
         ResponseJsonTypeInfo = MusicLibraryJsonContext.Default.BaseApiResponseMusicLibraryResponse;
     }

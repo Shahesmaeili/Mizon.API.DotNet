@@ -1,0 +1,130 @@
+using System.Collections.Concurrent;
+using System.Globalization;
+using System.Net;
+using System.Net.Http.Headers;
+using System.Text;
+using Microsoft.Extensions.Caching.Memory;
+using Mizon.API;
+using Mizon.API.Client.Operations.Clients;
+using Mizon.API.Client.Operations.Media;
+using Mizon.API.Client.Operations.Musics;
+using Mizon.API.Client.Requests.Media;
+
+internal static class SdkResponseCacheChecks
+{
+    private static readonly Guid Id = Guid.Parse("2c1b71f9-bec2-4f9b-a856-18291ac10001");
+
+    public static async Task RunAsync()
+    {
+        using var transport = new CacheHandler();
+        using var http = new HttpClient(transport);
+        using var memory = new MemoryCache(new MemoryCacheOptions());
+        using var api = new MizonApi(http, memory);
+        api.SetToken("sdk-cache-fixture");
+
+        var library = new MusicLibraryOperation(new() { PageSize = 3 });
+        var firstLibrary = await api.SendRequestAsync(library);
+        Require(firstLibrary is { IsSuccess: true, IsFromCache: false }, "first library request reaches the server");
+        Require((await api.SendRequestAsync(library)).IsFromCache, "explicit read-only POST caches");
+        Require(transport.LibraryEncoding is null && transport.LibraryRequests == 1, "small read-only POST is sent as directly cacheable JSON");
+        Require(!(await api.SendRequestAsync(new MusicLibraryOperation(new() { PageSize = 4 }))).IsFromCache,
+            "different paging JSON cannot hit the same cache key");
+        Require(await IsMoodCachedAsync(), "catalog reads are cached");
+        var write = new MusicPlaylistCreateOperation(new() { MusicPublicId = Id, Title = "fixture" });
+        Require((await api.SendRequestAsync(write)).IsSuccess, "write request succeeds");
+        Require(!(await api.SendRequestAsync(library)).IsFromCache, "playlist writes invalidate library reads");
+        Require(await IsMoodCachedAsync(), "playlist writes preserve unrelated mood cache entries");
+
+        // A response from before the mutation may still finish successfully,
+        // but must never become the cached result for post-mutation reads.
+        var anotherPage = new MusicLibraryOperation(new() { PageSize = 5 });
+        transport.PauseLibraryRead = true;
+        var racing = api.SendRequestAsync(anotherPage).AsTask();
+        await transport.ReadStarted.Task.WaitAsync(TimeSpan.FromSeconds(3));
+        transport.FailWrite = true;
+        try
+        {
+            Require(!(await api.SendRequestAsync(write)).IsSuccess, "failed reply may follow a committed write");
+        }
+        finally
+        {
+            transport.ReleaseRead.TrySetResult();
+        }
+        Require((await racing).IsSuccess, "the earlier request naturally completes");
+        Require(!(await api.SendRequestAsync(anotherPage)).IsFromCache, "the old in-flight response cannot refill the new generation");
+        Require((await api.SendRequestAsync(anotherPage)).IsFromCache, "a post-mutation response may populate the new generation");
+
+        var media = new MediaOperation(new MediaRequest { MediaPublicId = Id });
+        transport.MediaDeadline = null;
+        Require(!(await api.SendRequestAsync(media)).IsFromCache && !(await api.SendRequestAsync(media)).IsFromCache,
+            "a response without a server deadline cannot cache possible signed media metadata");
+        transport.MediaDeadline = DateTimeOffset.UtcNow.AddMilliseconds(700);
+        Require(!(await api.SendRequestAsync(media)).IsFromCache && (await api.SendRequestAsync(media)).IsFromCache,
+            "an explicit deadline enables the Mizon SDK cache on an otherwise private response");
+        await Task.Delay(transport.MediaDeadline.Value - DateTimeOffset.UtcNow + TimeSpan.FromMilliseconds(40));
+        Require(!(await api.SendRequestAsync(media)).IsFromCache && !(await api.SendRequestAsync(media)).IsFromCache,
+            "an expired server response never extends the deadline locally");
+
+        var me = new MeOperation(new());
+        Require(!(await api.SendRequestAsync(me)).IsFromCache && !(await api.SendRequestAsync(me)).IsFromCache,
+            "session bootstrap can still check the server on every request");
+        Require(transport.Writes == 2, "writes are always sent");
+        Console.WriteLine("PASS SDK read caching: typed GET/POST, domain invalidation, in-flight races, deadline and fresh auth.");
+
+        async Task<bool> IsMoodCachedAsync()
+        {
+            var mood = new ClientMoodTypesOperation(new());
+            await api.SendRequestAsync(mood);
+            return (await api.SendRequestAsync(mood)).IsFromCache && transport.MoodRequests == 1;
+        }
+    }
+
+    private sealed class CacheHandler : HttpMessageHandler
+    {
+        private readonly ConcurrentDictionary<string, int> _requests = new(StringComparer.Ordinal);
+        public int LibraryRequests => _requests.GetValueOrDefault("/Musics/MusicLibrary");
+        public int MoodRequests => _requests.GetValueOrDefault("/Clients/ClientMoodTypes");
+        public int Writes => _requests.GetValueOrDefault("/Musics/MusicPlaylistCreate");
+        public TaskCompletionSource ReadStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource ReleaseRead { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public bool PauseLibraryRead { get; set; }
+        public bool FailWrite { get; set; }
+        public string? LibraryEncoding { get; private set; }
+        public DateTimeOffset? MediaDeadline { get; set; }
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var path = request.RequestUri!.AbsolutePath;
+            _requests.AddOrUpdate(path, 1, static (_, current) => current + 1);
+            if (path == "/Musics/MusicLibrary")
+            {
+                LibraryEncoding = request.Content?.Headers.ContentEncoding.SingleOrDefault();
+                if (PauseLibraryRead)
+                {
+                    PauseLibraryRead = false;
+                    ReadStarted.TrySetResult();
+                    await ReleaseRead.Task.WaitAsync(cancellationToken);
+                }
+            }
+            if (path == "/Musics/MusicPlaylistCreate" && FailWrite)
+                throw new HttpRequestException("Synthetic lost response after write");
+
+            var response = new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("""{"content":{}}""", Encoding.UTF8, "application/json"),
+            };
+            if (path == "/Medias/Media")
+            {
+                response.Headers.CacheControl = new CacheControlHeaderValue { Private = true, NoStore = true };
+                if (MediaDeadline is { } deadline)
+                    response.Headers.Add("Mizon-Cache-Until", deadline.ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture));
+            }
+            return response;
+        }
+    }
+
+    private static void Require(bool condition, string check)
+    {
+        if (!condition) throw new InvalidOperationException("SDK cache: " + check);
+    }
+}

@@ -6,6 +6,7 @@ public sealed class StoryLikeOperation : MizonApiRequest<StoryLikeRequest, Story
     public StoryLikeOperation(StoryLikeRequest request) : base(HttpMethod.POST, Endpoints.Stories.StoryLike, request)
     {
         ClientCacheStrategy = ClientCacheStrategy.Disabled;
+        InvalidatedCacheDomains = ClientCacheDomain.Stories;
         RequestJsonTypeInfo = StoryPlaybackJsonContext.Default.BaseApiRequestStoryLikeRequest;
         ResponseJsonTypeInfo = StoryPlaybackJsonContext.Default.BaseApiResponseStoryResponse;
     }

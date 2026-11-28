@@ -4,7 +4,10 @@ public sealed class MusicFileOperation : MizonApiRequest<MusicFileRequest, Music
 {
     public MusicFileOperation(MusicFileRequest request) : base(HttpMethod.GET, Endpoints.Musics.MusicFile, request)
     {
-        MaximumClientCacheDuration = TimeSpan.FromSeconds(10);
+        ClientCacheStrategy = ClientCacheStrategy.Enabled;
+        MaximumClientCacheDuration = TimeSpan.FromSeconds(15);
+        RequireServerCacheDeadline = true;
+        CacheDependencies = ClientCacheDomain.MusicContent;
         RequestQueryString = $"?MusicPublicId={request.MusicPublicId:D}";
         RequestJsonTypeInfo = SearchJsonContext.Default.BaseApiRequestMusicFileRequest;
         ResponseJsonTypeInfo = SearchJsonContext.Default.BaseApiResponseMusicFileResponse;

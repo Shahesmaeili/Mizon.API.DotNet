@@ -7,5 +7,6 @@ public sealed class MusicPlaylistMembershipOperation : MizonApiRequest<MusicPlay
         RequestJsonTypeInfo = MusicLibraryJsonContext.Default.BaseApiRequestMusicPlaylistMembershipRequest;
         ResponseJsonTypeInfo = MusicLibraryJsonContext.Default.BaseApiResponseMusicPlaylistMembershipResponse;
         ClientCacheStrategy = ClientCacheStrategy.Disabled;
+        InvalidatedCacheDomains = ClientCacheDomain.Playlists | ClientCacheDomain.Following;
     }
 }

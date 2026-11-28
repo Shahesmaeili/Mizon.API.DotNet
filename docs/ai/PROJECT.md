@@ -28,6 +28,11 @@ Both production projects target `net11.0`, declare `IsAotCompatible`, and curren
 
 On the current laptop the SDK is at `D:/source/repos/Mizon.API`, the server is at `C:/Users/Ali/source/repos/Mizon.Server.API`, and the Windows repository is at `D:/source/repos/Mizon.Windows/Mizon.Windows`. Resolve actual checkouts on another machine instead of creating duplicate projects at those absolute paths.
 
+## Required API review
+
+Use the [cache and input checklist](API.md) for endpoint changes, including
+server-side validation, safe read opt-in and dependency invalidation.
+
 ## HTTP and typed operation flow
 
 `MizonApi.SendRequestAsync` receives a `MizonApiRequest<TRequest,TResponse>` and returns a `BaseApiResponse<TResponse>`. Feature-specific classes under `Operations/` select the endpoint/method, authorization, caching, timeout and generated metadata. Keep each request/response in the existing domain folder and preserve nullable properties and wire naming.

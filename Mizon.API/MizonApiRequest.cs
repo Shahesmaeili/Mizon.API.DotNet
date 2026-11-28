@@ -1,4 +1,4 @@
-﻿namespace Mizon.API;
+namespace Mizon.API;
 
 /// <summary>
 /// Represents a request to the Mizon API.
@@ -32,16 +32,21 @@ public class MizonApiRequest<TApiRequest, TApiResponse>
     protected internal Func<TApiResponse, string>? PropertyForToken { get; init; }
 
     /// <summary>
-    /// The client-side caching strategy to use.
-    /// Defaults to EnabledOnDuplicateRequest.
+    /// The client-side cache policy. Declare it explicitly on audited reads.
     /// </summary>
-    protected internal ClientCacheStrategy ClientCacheStrategy { get; init; } = ClientCacheStrategy.EnabledOnDuplicateRequest;
+    protected internal ClientCacheStrategy ClientCacheStrategy { get; init; }
 
 
     /// <summary>
     /// The maximum time that a cached response is considered valid.
     /// </summary>
     protected internal TimeSpan? MaximumClientCacheDuration { get; init; }
+
+    // POST is cacheable only when the operation is explicitly read-only.
+    protected internal bool IsReadOnlyPost { get; init; }
+    protected internal bool RequireServerCacheDeadline { get; init; }
+    protected internal ClientCacheDomain CacheDependencies { get; init; }
+    protected internal ClientCacheDomain InvalidatedCacheDomains { get; init; }
     protected internal object? Token { get; init; }
 
     /// <summary>

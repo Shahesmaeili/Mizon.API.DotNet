@@ -4,7 +4,10 @@ public sealed class MediaOperation : MizonApiRequest<Requests.Media.MediaRequest
 {
     public MediaOperation(Requests.Media.MediaRequest request) : base(HttpMethod.GET, Endpoints.Medias.Media, request)
     {
-        MaximumClientCacheDuration = TimeSpan.FromSeconds(10);
+        ClientCacheStrategy = ClientCacheStrategy.Enabled;
+        MaximumClientCacheDuration = TimeSpan.FromSeconds(15);
+        RequireServerCacheDeadline = true;
+        CacheDependencies = ClientCacheDomain.MusicContent;
         RequestQueryString = $"?MediaPublicId={request.MediaPublicId:D}";
         RequestJsonTypeInfo = MusicLibraryJsonContext.Default.BaseApiRequestMediaRequest;
         ResponseJsonTypeInfo = MusicLibraryJsonContext.Default.BaseApiResponseMediaResponse;

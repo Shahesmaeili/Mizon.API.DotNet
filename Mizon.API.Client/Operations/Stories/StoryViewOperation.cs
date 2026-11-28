@@ -6,6 +6,7 @@ public sealed class StoryViewOperation : MizonApiRequest<StoryRequest, StoryResp
     public StoryViewOperation(StoryRequest request) : base(HttpMethod.POST, Endpoints.Stories.StoryView, request)
     {
         ClientCacheStrategy = ClientCacheStrategy.Disabled;
+        InvalidatedCacheDomains = ClientCacheDomain.Stories | ClientCacheDomain.Following;
         RequestJsonTypeInfo = StoryPlaybackJsonContext.Default.BaseApiRequestStoryRequest;
         ResponseJsonTypeInfo = StoryPlaybackJsonContext.Default.BaseApiResponseStoryResponse;
     }

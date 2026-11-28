@@ -7,5 +7,6 @@ public sealed class MusicReactionOperation : MizonApiRequest<MusicReactionReques
         RequestJsonTypeInfo = MusicReactionsJsonContext.Default.BaseApiRequestMusicReactionRequest;
         ResponseJsonTypeInfo = MusicReactionsJsonContext.Default.BaseApiResponseMusicReactionResponse;
         ClientCacheStrategy = ClientCacheStrategy.Disabled;
+        InvalidatedCacheDomains = ClientCacheDomain.MusicReactions | ClientCacheDomain.Following;
     }
 }

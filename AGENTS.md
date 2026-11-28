@@ -1,6 +1,7 @@
 # Mizon development requirements
 
 - Start with [the shared collaboration workflow](docs/ai/COLLABORATION.md), [this repository's project map](docs/ai/PROJECT.md), and [the current handoff](docs/ai/HANDOFF.md). These instructions apply to Codex, Claude, Copilot and other assistants working here.
+- Every endpoint change must follow the [required API review](docs/ai/API.md). Verify server input validation and explicit SDK cache, freshness and invalidation rules.
 - Follow the existing DTO, operation, SDK and source-generation conventions in `Mizon.API` and `Mizon.API.Client`.
 - Standing user requirement, effective 2026-11-12: every future new or changed interactive feature/page must also support Xbox controllers. Coordinate the Windows client even for SDK-only feature work, following the [shared controller requirements](docs/ai/COLLABORATION.md#xbox-controller-support-is-part-of-interactive-features). Reuse shared operations and preserve native UI/accessibility/localization and cleanup; include meaningful input/state/lifecycle checks and report unverified hardware/visual cases. Existing pages are not presumed covered.
 - Standing user requirement: every new or changed user-facing feature/page includes scoped MCP read-state/actions and meaningful MCP integration checks. Keep its API/SDK contracts aligned with the Windows MCP adapter and existing business services.

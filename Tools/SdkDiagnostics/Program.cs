@@ -11,6 +11,7 @@ if (args is ["--operations-only"])
 if (args is not ["--presence-only"])
 {
     await TransportChecks.RunAsync();
+    await SdkResponseCacheChecks.RunAsync();
     await OperationChecks.RunAsync();
     await MediaChecks.RunAsync();
 }

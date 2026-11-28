@@ -4,7 +4,12 @@ public sealed class MusicFeaturesOperation : MizonApiRequest<MusicFeaturesReques
 {
     public MusicFeaturesOperation(MusicFeaturesRequest request) : base(HttpMethod.POST, Endpoints.Musics.MusicFeatures, request)
     {
-        ClientCacheStrategy = ClientCacheStrategy.Disabled;
+        ClientCacheStrategy = ClientCacheStrategy.Enabled;
+        MaximumClientCacheDuration = TimeSpan.FromSeconds(5);
+        IsReadOnlyPost = true;
+        CompressionMethod = CompressionMethod.None;
+        RequireServerCacheDeadline = true;
+        CacheDependencies = ClientCacheDomain.MusicContent | ClientCacheDomain.MusicCounters | ClientCacheDomain.Profiles;
         RequestJsonTypeInfo = MusicFeaturesJsonContext.Default.BaseApiRequestMusicFeaturesRequest;
         ResponseJsonTypeInfo = MusicFeaturesJsonContext.Default.BaseApiResponseMusicFeaturesResponse;
     }

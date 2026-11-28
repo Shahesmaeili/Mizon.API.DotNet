@@ -1,5 +1,12 @@
 # SDK handoff
 
+## Safe read cache — 2026-11-28
+
+Operations opt in to local read caching by endpoint. The SDK honors the
+server's absolute deadline and invalidates dependent domains after local
+mutations. See the [required API review](API.md) for the cache matrix and
+freshness behavior.
+
 ## Mood preview batches — 2026-11-28
 
 `ClientMoodPreviewsOperation` sends up to 32 deduplicated, sorted preview

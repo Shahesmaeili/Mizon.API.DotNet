@@ -4,9 +4,11 @@ public sealed class MusicFileWaveformOperation : MizonApiRequest<MusicFileWavefo
 {
     public MusicFileWaveformOperation(MusicFileWaveformRequest request) : base(HttpMethod.GET, Endpoints.Musics.MusicFileWaveform, request)
     {
+        ClientCacheStrategy = ClientCacheStrategy.Enabled;
+        MaximumClientCacheDuration = TimeSpan.FromMinutes(15);
+        CacheDependencies = ClientCacheDomain.MusicContent;
         RequestQueryString = $"?MusicFilePublicId={request.MusicFilePublicId:D}";
         RequestJsonTypeInfo = MusicPlaybackJsonContext.Default.BaseApiRequestMusicFileWaveformRequest;
         ResponseJsonTypeInfo = MusicPlaybackJsonContext.Default.BaseApiResponseMusicFileWaveformResponse;
-        MaximumClientCacheDuration = TimeSpan.FromSeconds(10);
     }
 }

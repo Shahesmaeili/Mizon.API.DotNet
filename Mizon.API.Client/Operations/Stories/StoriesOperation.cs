@@ -5,9 +5,12 @@ public sealed class StoriesOperation : MizonApiRequest<StoriesRequest, StoriesRe
 {
     public StoriesOperation() : base(HttpMethod.GET, Endpoints.Stories.List, new())
     {
+        ClientCacheStrategy = ClientCacheStrategy.Enabled;
+        MaximumClientCacheDuration = TimeSpan.FromSeconds(3);
+        RequireServerCacheDeadline = true;
+        CacheDependencies = ClientCacheDomain.Stories | ClientCacheDomain.Profiles | ClientCacheDomain.Relationships;
         RequestQueryString = string.Empty;
         RequestJsonTypeInfo = StoryPlaybackJsonContext.Default.BaseApiRequestStoriesRequest;
         ResponseJsonTypeInfo = StoryPlaybackJsonContext.Default.BaseApiResponseStoriesResponse;
-        ClientCacheStrategy = ClientCacheStrategy.Disabled;
     }
 }

@@ -7,5 +7,6 @@ public sealed class MusicCommentVoteOperation : MizonApiRequest<MusicCommentVote
         RequestJsonTypeInfo = MusicCommentsJsonContext.Default.BaseApiRequestMusicCommentVoteRequest;
         ResponseJsonTypeInfo = MusicCommentsJsonContext.Default.BaseApiResponseMusicCommentVoteResponse;
         ClientCacheStrategy = ClientCacheStrategy.Disabled;
+        InvalidatedCacheDomains = ClientCacheDomain.MusicComments;
     }
 }

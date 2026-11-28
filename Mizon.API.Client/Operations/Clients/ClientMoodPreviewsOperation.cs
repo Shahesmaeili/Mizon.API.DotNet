@@ -11,9 +11,9 @@ public sealed class ClientMoodPreviewsOperation : MizonApiRequest<ClientMoodPrev
             throw new ArgumentException("Supply up to 32 non-empty preview IDs.", nameof(request));
 
         var ids = request.MediaPublicIds.Distinct().Order().Select(static id => id.ToString("D"));
-        RequestQueryString = "?MediaPublicIds=" + string.Join(",", ids);
-        MaximumClientCacheDuration = TimeSpan.FromMinutes(30);
         ClientCacheStrategy = ClientCacheStrategy.Enabled;
+        MaximumClientCacheDuration = TimeSpan.FromMinutes(30);
+        RequestQueryString = "?MediaPublicIds=" + string.Join(",", ids);
         RequestJsonTypeInfo = ClientMoodJsonContext.Default.BaseApiRequestClientMoodPreviewsRequest;
         ResponseJsonTypeInfo = ClientMoodJsonContext.Default.BaseApiResponseClientMoodPreviewsResponse;
     }

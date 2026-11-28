@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Caching.Memory;
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.IO.Compression;
 using System.Net;
 using System.Net.Http.Headers;
@@ -20,6 +21,7 @@ public sealed class MizonApi : IDisposable
     private readonly IMemoryCache _memoryCache;
     private readonly bool _ownsHttpClient;
     private readonly Func<string>? _languageProvider;
+    private readonly ClientCacheVersions _cacheVersions = new();
     private readonly CancellationTokenSource _lifetimeCancellation = new();
     private readonly CancellationToken _lifetimeToken;
     private SessionState _session = new(null, Interlocked.Increment(ref _nextCacheScope));
@@ -122,6 +124,7 @@ public sealed class MizonApi : IDisposable
         where Request : IApiRequest where Response : IApiResponse
     {
         var callerToken = cancellationToken.GetValueOrDefault();
+        var attemptedWrite = ClientCacheDomain.None;
         try
         {
             ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
@@ -142,10 +145,20 @@ public sealed class MizonApi : IDisposable
             var requestBytes = isGet ? null : JsonSerializer.SerializeToUtf8Bytes(mizonApiRequest.BaseApiRequest,
                 ResolveTypeInfo(mizonApiRequest.RequestJsonTypeInfo));
             var cacheDuration = mizonApiRequest.MaximumClientCacheDuration ?? TimeSpan.FromMinutes(5);
-            var useCache = mizonApiRequest.ClientCacheStrategy != ClientCacheStrategy.Disabled && cacheDuration > TimeSpan.Zero;
-            var cacheKey = new ResponseCacheKey(session.CacheScope, device?.CacheScope ?? 0,
-                useCache ? language ?? _httpClient.DefaultRequestHeaders.AcceptLanguage.ToString() : null, endpoint,
-                mizonApiRequest.HttpMethod, mizonApiRequest.NeedAuthorized, typeof(Response), useCache && requestBytes is not null ? Hash(requestBytes) : string.Empty);
+            var useCache = mizonApiRequest.ClientCacheStrategy != ClientCacheStrategy.Disabled
+                && (isGet || mizonApiRequest.IsReadOnlyPost)
+                && mizonApiRequest.PropertyForToken is null
+                && mizonApiRequest.InvalidatedCacheDomains == ClientCacheDomain.None
+                && cacheDuration > TimeSpan.Zero;
+            var dependencies = mizonApiRequest.CacheDependencies | ClientCacheDomain.Identity;
+            var version = useCache ? _cacheVersions.Capture(dependencies) : 0;
+            var cacheKey = useCache
+                ? new ResponseCacheKey(session.CacheScope, device?.CacheScope ?? 0, version, dependencies,
+                    cacheDuration, mizonApiRequest.RequireServerCacheDeadline,
+                    language is { Length: > 0 } ? language : _httpClient.DefaultRequestHeaders.AcceptLanguage.ToString(),
+                    endpoint, mizonApiRequest.HttpMethod, mizonApiRequest.NeedAuthorized, typeof(Response),
+                    requestBytes is not null ? Hash(requestBytes) : string.Empty)
+                : default;
             if (useCache && _memoryCache.TryGetValue<CachedResponse<Response>>(cacheKey, out var cached) && cached is not null)
                 return new BaseApiResponse<Response> { Content = cached.Content, IsFromCache = true };
 
@@ -154,6 +167,7 @@ public sealed class MizonApi : IDisposable
             if (requestBytes is not null)
                 request.Content = CreateContent(requestBytes, mizonApiRequest.CompressionMethod);
             using var requestLifetime = CreateRequestLifetime(callerToken, mizonApiRequest.CallTimeoutDuration);
+            attemptedWrite = mizonApiRequest.InvalidatedCacheDomains;
             using var httpResponse = await _httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, requestLifetime.Token).ConfigureAwait(false);
             if (httpResponse.StatusCode == HttpStatusCode.Unauthorized)
             {
@@ -176,8 +190,14 @@ public sealed class MizonApi : IDisposable
                 Interlocked.CompareExchange(ref _session,
                     new SessionState(token, Interlocked.Increment(ref _nextCacheScope)), session);
             }
-            if (useCache && response.IsSuccess && ReferenceEquals(session, Volatile.Read(ref _session)) && ReferenceEquals(device, Volatile.Read(ref _device)))
-                _memoryCache.Set(cacheKey, new CachedResponse<Response>(response.Content), cacheDuration);
+            if (useCache && httpResponse.IsSuccessStatusCode && response.IsSuccess && response.Content is not null
+                && ReferenceEquals(session, Volatile.Read(ref _session)) && ReferenceEquals(device, Volatile.Read(ref _device))
+                && version == _cacheVersions.Capture(dependencies))
+            {
+                var lifetime = GetCacheLifetime(httpResponse, cacheDuration, mizonApiRequest.RequireServerCacheDeadline);
+                if (lifetime > TimeSpan.Zero)
+                    _memoryCache.Set(cacheKey, new CachedResponse<Response>(response.Content), lifetime);
+            }
             return response;
         }
         catch (OperationCanceledException ex) when (callerToken.IsCancellationRequested)
@@ -216,6 +236,38 @@ public sealed class MizonApi : IDisposable
         {
             return Failure<Response>(108, "Unexpected Error", "An unexpected error occurred. " + ex.Message);
         }
+        finally
+        {
+            // A write may have committed before its response failed or the
+            // caller cancelled. Older reads cannot re-enter its generation.
+            _cacheVersions.Invalidate(attemptedWrite);
+        }
+    }
+
+    private static TimeSpan GetCacheLifetime(HttpResponseMessage response, TimeSpan limit, bool requireDeadline)
+    {
+        if (response.Headers.Contains("Set-Cookie")) return TimeSpan.Zero;
+        if (response.Headers.TryGetValues("Mizon-Cache-Until", out var values))
+        {
+            using var lease = values.GetEnumerator();
+            if (!lease.MoveNext() || !long.TryParse(lease.Current, NumberStyles.None, CultureInfo.InvariantCulture, out var deadline)
+                || lease.MoveNext())
+                return TimeSpan.Zero;
+            var now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            if (deadline <= now) return TimeSpan.Zero;
+            var remaining = deadline - now;
+            return remaining < limit.TotalMilliseconds ? TimeSpan.FromMilliseconds(remaining) : limit;
+        }
+
+        var directives = response.Headers.CacheControl;
+        if (requireDeadline || directives?.NoStore == true || directives?.NoCache == true)
+            return TimeSpan.Zero;
+        if (directives?.MaxAge is { } maxAge)
+        {
+            var remaining = maxAge - (response.Headers.Age ?? TimeSpan.Zero);
+            if (remaining < limit) return remaining;
+        }
+        return limit;
     }
 
     private void NotifySessionRevocation(HttpResponseMessage response, bool authorized, SessionState session)
@@ -346,7 +398,9 @@ public sealed class MizonApi : IDisposable
     private sealed record SessionState(string? Token, long CacheScope);
     private sealed record DeviceInformation(string OsVersion, string Identifier, string Model, string Name, string Username, string PlatformVersion, long CacheScope);
     private sealed record CachedResponse<T>(T? Content) where T : IApiResponse;
-    private readonly record struct ResponseCacheKey(long Session, long Device, string? Language, string Endpoint, HttpMethod Method, bool Authorized, Type ResponseType, string BodyHash);
+    private readonly record struct ResponseCacheKey(long Session, long Device, long Version, ClientCacheDomain Dependencies,
+        TimeSpan MaximumDuration, bool RequireDeadline, string? Language, string Endpoint, HttpMethod Method,
+        bool Authorized, Type ResponseType, string BodyHash);
 }
 
 public sealed class SessionRevokedEventArgs : EventArgs

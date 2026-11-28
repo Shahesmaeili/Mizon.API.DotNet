@@ -8,7 +8,9 @@ public sealed class PersonMusicsOperation : MizonApiRequest<PersonMusicsRequest,
     public PersonMusicsOperation(PersonMusicsRequest request)
         : base(HttpMethod.GET, Endpoints.Persons.PersonMusics, request)
     {
-        ClientCacheStrategy = ClientCacheStrategy.Disabled;
+        ClientCacheStrategy = ClientCacheStrategy.Enabled;
+        MaximumClientCacheDuration = TimeSpan.FromSeconds(8);
+        CacheDependencies = ClientCacheDomain.MusicContent | ClientCacheDomain.MusicCounters | ClientCacheDomain.Profiles | ClientCacheDomain.Relationships;
         RequestQueryString = request.BeforeMusicPublicId is Guid before
             ? $"?PersonPublicId={request.PersonPublicId:D}&BeforeMusicPublicId={before:D}"
             : $"?PersonPublicId={request.PersonPublicId:D}";

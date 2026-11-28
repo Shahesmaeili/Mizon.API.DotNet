@@ -22,10 +22,13 @@ internal static class TransportChecks
         var second = await api.SendRequestAsync(new TestOperation(cache: true));
         Check(first.IsSuccess && !first.IsFromCache && second.IsFromCache && !ReferenceEquals(first, second), "cache does not mutate the original envelope");
         Check(handler.Count == 1, "one cache lookup/request identity");
+        Check(!(await api.SendRequestAsync(new TestOperation(cache: true, requireDeadline: true))).IsFromCache,
+            "a stricter read never reuses an entry from a different cache policy");
+        Check(handler.Count == 2, "a read requiring a server deadline makes a new request");
         first.Content = new TestResponse { Text = "caller replacement" };
         Check((await api.SendRequestAsync(new TestOperation(cache: true))).Content?.Text == "one", "cache envelope is isolated from caller replacement");
         api.SetToken("two");
-        Check((await api.SendRequestAsync(new TestOperation(cache: true))).Content?.Text == "two" && handler.Count == 2, "cache is partitioned by session");
+        Check((await api.SendRequestAsync(new TestOperation(cache: true))).Content?.Text == "two" && handler.Count == 3, "cache is partitioned by session");
         await api.SendRequestAsync(new TestOperation(cache: true, query: "?authorization-scope=1"));
         Check((await api.SendRequestAsync(new TestOperation(cache: true, query: "?authorization-scope=1", authorized: false))).Content?.Text == "anonymous", "public operations do not reuse an authorized response");
         await api.SendRequestAsync(new TestOperation(fallbackQuery: true));
@@ -53,6 +56,10 @@ internal static class TransportChecks
             var result = await api.SendRequestAsync(new TestOperation(post: true, compression: compression));
             Check(result.IsSuccess && handler.LastBodyText == "آهنگ & test", $"UTF-8 request and {compression} compression round-trip");
         }
+        var posts = handler.Count;
+        await api.SendRequestAsync(new TestOperation(post: true, cache: true));
+        await api.SendRequestAsync(new TestOperation(post: true, cache: true));
+        Check(handler.Count == posts + 2, "an unclassified POST cannot reuse responses");
         handler.Json = "{\"error\":{\"code\":400,\"title\":\"bad\"}}";
         var count = handler.Count;
         await api.SendRequestAsync(new TestOperation(cache: true, query: "?error=1"));
@@ -201,7 +208,7 @@ internal static class TransportChecks
     private sealed class TestOperation : MizonApiRequest<TestRequest, TestResponse>
     {
         public TestOperation(bool post = false, bool cache = false, TimeSpan? ttl = null,
-            CompressionMethod compression = CompressionMethod.GZip, TimeSpan? timeout = null, bool login = false, string query = "", bool authorized = true, bool fallbackQuery = false)
+            CompressionMethod compression = CompressionMethod.GZip, TimeSpan? timeout = null, bool login = false, string query = "", bool authorized = true, bool fallbackQuery = false, bool requireDeadline = false)
             : base(post ? ApiMethod.POST : ApiMethod.GET, "https://sdk.test/value", new TestRequest { Text = "آهنگ & test" })
         {
             RequestJsonTypeInfo = fallbackQuery ? PascalTransportJsonContext.Default.BaseApiRequestTestRequest : TransportJsonContext.Default.BaseApiRequestTestRequest;
@@ -210,6 +217,7 @@ internal static class TransportChecks
             NeedAuthorized = authorized;
             ClientCacheStrategy = cache ? ClientCacheStrategy.Enabled : ClientCacheStrategy.Disabled;
             MaximumClientCacheDuration = ttl;
+            RequireServerCacheDeadline = requireDeadline;
             CompressionMethod = compression;
             CallTimeoutDuration = timeout ?? TimeSpan.FromSeconds(10);
             if (login) PropertyForToken = static response => response.Text!;

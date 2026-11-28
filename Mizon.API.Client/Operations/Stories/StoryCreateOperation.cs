@@ -10,5 +10,6 @@ public sealed class StoryCreateOperation : MizonApiRequest<StoryCreateRequest, S
         RequestJsonTypeInfo = StoryPlaybackJsonContext.Default.BaseApiRequestStoryCreateRequest;
         ResponseJsonTypeInfo = StoryPlaybackJsonContext.Default.BaseApiResponseStoryResponse;
         ClientCacheStrategy = ClientCacheStrategy.Disabled;
+        InvalidatedCacheDomains = ClientCacheDomain.Stories | ClientCacheDomain.Following;
     }
 }
