@@ -1,5 +1,17 @@
 # SDK handoff
 
+## Mood preview batches — 2026-11-28
+
+`ClientMoodPreviewsOperation` sends up to 32 deduplicated, sorted preview
+IDs. The typed response contains image bytes keyed by media ID. Catalog
+and preview reads use the existing per-session SDK cache for 30 minutes.
+The Windows picker uses the batch operation while the selected animated
+emoji continues to use the shared media downloader.
+
+Source-generated wire contracts, repeated catalog reads and canonical
+preview cache keys passed isolated diagnostics in managed and NativeAOT
+win-x64 builds.
+
 ## Account presence watch
 
 The .NET socket can read and watch the authenticated account’s combined active-window state through

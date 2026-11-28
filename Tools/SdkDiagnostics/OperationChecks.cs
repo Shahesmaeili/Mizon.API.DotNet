@@ -34,6 +34,16 @@ internal static class OperationChecks
         await CheckAsync(api, handler, new LogoutOperation(new()), "/Clients/Logout", "POST");
         await CheckAsync(api, handler, new MeOperation(new()), "/Clients/Me", "GET");
         await CheckAsync(api, handler, new ClientMoodTypesOperation(new()), "/Clients/ClientMoodTypes", "GET");
+        Ensure((await api.SendRequestAsync(new ClientMoodTypesOperation(new()))).IsFromCache,
+            "Reopening the mood catalog uses the authenticated SDK cache.");
+        var moodPreviews = await CheckAsync(api, handler,
+            new ClientMoodPreviewsOperation(new() { MediaPublicIds = [OtherId, Id, OtherId] }),
+            "/Clients/ClientMoodPreviews", "GET", $"?MediaPublicIds={PublicId},{OtherPublicId}",
+            responseJson: $$$"""{"content":{"images":{"{{{PublicId}}}":"AQID"} } }""");
+        Ensure(moodPreviews.Images[Id].SequenceEqual(new byte[] { 1, 2, 3 }), "Preview bytes deserialize with generated JSON metadata.");
+        var repeatedPreviews = await api.SendRequestAsync(new ClientMoodPreviewsOperation(new() { MediaPublicIds = [Id, OtherId] }));
+        Ensure(repeatedPreviews.IsFromCache && repeatedPreviews.Content?.Images[Id].Length == 3,
+            "Reordered preview IDs reuse the same SDK cache entry.");
         await CheckAsync(api, handler, new ClientMoodOperation(new() { ClientMoodTypePublicId = Id }), "/Clients/ClientMood", "POST");
         await CheckAsync(api, handler, new ClientProfileOperation(new() { ClientPublicId = Id }), "/Clients/ClientProfile", "GET", $"?ClientPublicId={PublicId}");
         await CheckAsync(api, handler, new FollowingActivitiesOperation(new() { Scope = "music", Cursor = "next", PageSize = 4 }), "/Clients/FollowingActivities", "POST");

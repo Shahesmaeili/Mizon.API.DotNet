@@ -4,7 +4,8 @@ public sealed class ClientMoodTypesOperation : MizonApiRequest<ClientMoodTypesRe
 {
     public ClientMoodTypesOperation(ClientMoodTypesRequest request) : base(HttpMethod.GET, Endpoints.Clients.ClientMoodTypes, request)
     {
-        ClientCacheStrategy = ClientCacheStrategy.Disabled;
+        ClientCacheStrategy = ClientCacheStrategy.Enabled;
+        MaximumClientCacheDuration = TimeSpan.FromMinutes(30);
         RequestQueryString = string.Empty;
         RequestJsonTypeInfo = ClientMoodJsonContext.Default.BaseApiRequestClientMoodTypesRequest;
         ResponseJsonTypeInfo = ClientMoodJsonContext.Default.BaseApiResponseClientMoodTypesResponse;

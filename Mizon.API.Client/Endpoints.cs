@@ -20,6 +20,7 @@ public static class Endpoints
         public const string LOGOUT = $"{CLIENTS_CONTROLER}/Logout";
         public const string ME = $"{CLIENTS_CONTROLER}/Me";
         public const string ClientMoodTypes = $"{CLIENTS_CONTROLER}/ClientMoodTypes";
+        public const string ClientMoodPreviews = $"{CLIENTS_CONTROLER}/ClientMoodPreviews";
         public const string ClientMood = $"{CLIENTS_CONTROLER}/ClientMood";
         public const string Sessions = $"{CLIENTS_CONTROLER}/Sessions";
         public const string TerminateSession = $"{CLIENTS_CONTROLER}/TerminateSession";
