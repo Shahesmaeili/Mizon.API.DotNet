@@ -26,3 +26,18 @@ generated contracts, tests and cache dependency declarations in sync with
 the matching server endpoint. Verify cache hit, missed key, invalidation,
 expiry and concurrent requests with synthetic diagnostics. Preserve NativeAOT
 and the measured .NET 11 Runtime Async opt-in in the two SDK libraries.
+
+## Async return types
+
+Prefer `ValueTask<T>` for measured hot paths that frequently return a
+synchronous result, such as a memory-cache hit, and have one direct await
+per call. Keep `Task<T>` for shared in-flight work, repeated awaits, task
+combinators, and public or framework contracts that already require it.
+Only call `AsTask()` once at an actual composition boundary. Preserve
+cancellation, timeouts, and fault behavior, and apply the CA2012 guidance.
+Non-generic methods that already return `Task.CompletedTask` need their
+own allocation or throughput evidence before a conversion.
+
+Review the cache-hit and cache-miss paths together. Check allocations on the
+hot path, and exercise pending work, cancellation and the existing consumer
+contract. Keep source-generated JSON and test NativeAOT where supported.
