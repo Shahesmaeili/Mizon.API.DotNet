@@ -12,7 +12,8 @@ for endpoint-specific durations. The SDK honors the original server
 `Mizon-Cache-Until` deadline on a cached response. Time-bound data such as
 story results, following activity, promotions and potentially signed media
 requires that server deadline. Live session checks, manifests, writes and
-streamed search take their normal network paths.
+streamed search take their normal network paths. Music suggestions also use
+the network on every draw so repeated requests can select different tracks.
 
 New writes must declare `InvalidatedCacheDomains` when they can change cached
 results. This also protects against a lost response after commit. Avoid

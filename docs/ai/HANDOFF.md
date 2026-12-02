@@ -1,5 +1,11 @@
 # SDK handoff
 
+## Random music suggestion — 2026-12-02
+
+`MusicSuggestionOperation` returns one random song with a compact waveform
+and optionally excludes the previous choice. See the
+[wire contract and verification](tasks/2026-12-02-random-music-suggestion.md).
+
 ## Safe read cache — 2026-11-28
 
 Operations opt in to local read caching by endpoint. The SDK honors the

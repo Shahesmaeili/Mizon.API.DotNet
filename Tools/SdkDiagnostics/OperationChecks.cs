@@ -79,6 +79,13 @@ internal static class OperationChecks
         await CheckAsync(api, handler, new MusicFileOperation(new() { MusicPublicId = Id }), "/Musics/MusicFile", "GET", $"?MusicPublicId={PublicId}");
         await CheckAsync(api, handler, new MusicStemMixOperation(new() { MusicPublicId = Id }), "/Musics/MusicStemMix", "GET", $"?MusicPublicId={PublicId}");
         await CheckAsync(api, handler, new MusicFileWaveformOperation(new() { MusicFilePublicId = Id }), "/Musics/MusicFileWaveform", "GET", $"?MusicFilePublicId={PublicId}");
+        var suggest = new MusicSuggestionOperation(new() { ExcludeMusicPublicId = Id });
+        var draw = await CheckAsync(api, handler, suggest, "/Musics/MusicSuggestion", "GET", $"?ExcludeMusicPublicId={PublicId}",
+            responseJson: $$$"""{"content":{"musicPublicId":"{{{OtherId:D}}}","audioMediaPublicId":"{{{PublicId}}}","title":"Fixture","duration":"00:03:18","waveform":[0.2,0.8]}}""");
+        Ensure(draw.MusicPublicId == OtherId && draw.AudioMediaPublicId == Id && draw.Duration == TimeSpan.FromSeconds(198)
+            && draw.Waveform is [0.2f, 0.8f], "The generated suggestion contract lost playback or compact waveform data.");
+        await CheckAsync(api, handler, suggest, "/Musics/MusicSuggestion", "GET", $"?ExcludeMusicPublicId={PublicId}");
+        await CheckAsync(api, handler, new MusicSuggestionOperation(new()), "/Musics/MusicSuggestion", "GET");
         await CheckAsync(api, handler, new MusicLyricOperation(new() { MusicPublicId = Id }), "/Musics/MusicLyric", "GET", $"?MusicPublicId={PublicId}");
         var lyric = await CheckAsync(api, handler, new MusicLyricLineOperation(new() { MusicLyricPublicId = Id }), "/Musics/MusicLyricLine", "GET", $"?MusicLyricPublicId={PublicId}",
             responseJson: """{"content":{"MusicLyricLines":[{"text":"سلام دنیا","startTimeInMilliseconds":1000,"MusicLyricLineWords":[{"Text":"سلام","StartTimeInMilliseconds":1100,"endTimeInMilliseconds":1500}]}]},"error":null}""");
