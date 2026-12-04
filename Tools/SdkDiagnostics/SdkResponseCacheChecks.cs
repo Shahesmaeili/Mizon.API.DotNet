@@ -69,6 +69,17 @@ internal static class SdkResponseCacheChecks
         Require(!(await api.SendRequestAsync(me)).IsFromCache && !(await api.SendRequestAsync(me)).IsFromCache,
             "session bootstrap can still check the server on every request");
         Require(transport.Writes == 2, "writes are always sent");
+        var daily = new MusicViewTrendOperation(new() { MusicPublicId = Id, Period = "daily" });
+        var yearly = new MusicViewTrendOperation(new() { MusicPublicId = Id, Period = "yearly" });
+        var trend = await api.SendRequestAsync(daily);
+        Require(trend is { IsFromCache: false, Content: { Period: "daily", Total: 3, Plays: 8, Comments: 1, Buckets: [{ Views: 3 }] } },
+            "trend dates, counts and buckets deserialize without reflection");
+        Require((await api.SendRequestAsync(daily)).IsFromCache && !(await api.SendRequestAsync(yearly)).IsFromCache,
+            "the SDK caches a trend and separates periods");
+        await api.SendRequestAsync(new MusicPlayOperation(new() { MusicPublicId = Id, PlaybackPublicId = Guid.NewGuid() }));
+        Require(!(await api.SendRequestAsync(daily)).IsFromCache, "plays invalidate cached trends");
+        await api.SendRequestAsync(new MusicViewOperation(new() { MusicPublicId = Id }));
+        Require(!(await api.SendRequestAsync(daily)).IsFromCache, "views invalidate cached trends");
         Console.WriteLine("PASS SDK read caching: typed GET/POST, domain invalidation, in-flight races, deadline and fresh auth.");
 
         async Task<bool> IsMoodCachedAsync()
@@ -118,6 +129,15 @@ internal static class SdkResponseCacheChecks
                 response.Headers.CacheControl = new CacheControlHeaderValue { Private = true, NoStore = true };
                 if (MediaDeadline is { } deadline)
                     response.Headers.Add("Mizon-Cache-Until", deadline.ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture));
+            }
+            if (path == "/Musics/MusicViewTrend")
+            {
+                var period = request.RequestUri.Query.EndsWith("yearly", StringComparison.Ordinal) ? "yearly" : "daily";
+                response.Content.Dispose();
+                response.Content = new StringContent($$$"""
+                    {"content":{"period":"{{{period}}}","buckets":[{"startUtc":"2026-12-04T00:00:00Z","views":3}],"total":3,"plays":8,"comments":1,"asOfUtc":"2026-12-04T01:02:03Z"}}
+                    """, Encoding.UTF8, "application/json");
+                response.Headers.Add("Mizon-Cache-Until", DateTimeOffset.UtcNow.AddSeconds(30).ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture));
             }
             return response;
         }

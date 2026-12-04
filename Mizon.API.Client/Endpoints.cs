@@ -65,6 +65,7 @@ public static class Endpoints
         public const string MusicPlaylists = $"{MUSICS_CONTROLER}/MusicPlaylists";
         public const string MusicLibrary = $"{MUSICS_CONTROLER}/MusicLibrary";
         public const string MusicFeatures = $"{MUSICS_CONTROLER}/MusicFeatures";
+        public const string MusicViewTrend = $"{MUSICS_CONTROLER}/MusicViewTrend";
         public const string MusicLike = $"{MUSICS_CONTROLER}/MusicLike";
         public const string MusicPlaylistDetails = $"{MUSICS_CONTROLER}/MusicPlaylistDetails";
         public const string MusicPlaylistMembership = $"{MUSICS_CONTROLER}/MusicPlaylistMembership";

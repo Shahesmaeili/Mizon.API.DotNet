@@ -1,5 +1,13 @@
 # SDK handoff
 
+## Track views — 2026-12-04
+
+The typed MusicViewTrend GET exposes hourly, daily and monthly buckets for
+the selected period, with view, play and comment totals. The SDK caches it
+for up to 15 seconds within the server deadline. View, play and comment
+writes invalidate the cached read. The SDK diagnostics check period
+separation, generated JSON and write invalidation.
+
 ## Random music suggestion — 2026-12-02
 
 `MusicSuggestionOperation` returns one random song with a compact waveform
