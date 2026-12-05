@@ -1,5 +1,12 @@
 # SDK handoff
 
+## Independent track insight reads — 2026-12-05
+
+The typed view-history, comment, listening and pulse GET operations have
+separate generated response types and cache policies. Only view history
+accepts a period. Local view and play writes invalidate their respective
+new analytics domains as well as the existing counter domain.
+
 ## Track views — 2026-12-04
 
 The typed MusicViewTrend GET exposes hourly, daily and monthly buckets for

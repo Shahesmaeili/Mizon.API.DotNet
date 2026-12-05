@@ -80,6 +80,25 @@ internal static class SdkResponseCacheChecks
         Require(!(await api.SendRequestAsync(daily)).IsFromCache, "plays invalidate cached trends");
         await api.SendRequestAsync(new MusicViewOperation(new() { MusicPublicId = Id }));
         Require(!(await api.SendRequestAsync(daily)).IsFromCache, "views invalidate cached trends");
+        var history = new MusicViewHistoryOperation(new() { MusicPublicId = Id, Period = "daily" });
+        var annual = new MusicViewHistoryOperation(new() { MusicPublicId = Id, Period = "yearly" });
+        var comments = new MusicCommentInsightsOperation(new() { MusicPublicId = Id });
+        var listening = new MusicListeningInsightsOperation(new() { MusicPublicId = Id });
+        var pulse = new MusicPulseInsightsOperation(new() { MusicPublicId = Id });
+        Require((await api.SendRequestAsync(history)).Content is { Total: 3, Period: "daily" } &&
+            (await api.SendRequestAsync(annual)).Content is { Period: "yearly" } &&
+            (await api.SendRequestAsync(comments)).Content is { Total: 6, Replies: 3, Timed: 1 } &&
+            (await api.SendRequestAsync(listening)).Content is { Plays: 8, Listeners: 5 } &&
+            (await api.SendRequestAsync(pulse)).Content is { SampleCount: 0, AverageBpm: null },
+            "each card deserializes its own bounded response");
+        await api.SendRequestAsync(new MusicPlayOperation(new() { MusicPublicId = Id, PlaybackPublicId = Guid.NewGuid() }));
+        Require(!(await api.SendRequestAsync(listening)).IsFromCache && (await api.SendRequestAsync(history)).IsFromCache &&
+            (await api.SendRequestAsync(comments)).IsFromCache && (await api.SendRequestAsync(pulse)).IsFromCache,
+            "a play invalidates only the listening insight");
+        await api.SendRequestAsync(new MusicViewOperation(new() { MusicPublicId = Id }));
+        Require(!(await api.SendRequestAsync(history)).IsFromCache && !(await api.SendRequestAsync(annual)).IsFromCache &&
+            (await api.SendRequestAsync(listening)).IsFromCache && (await api.SendRequestAsync(comments)).IsFromCache,
+            "a view invalidates view periods while comments and plays stay cached");
         Console.WriteLine("PASS SDK read caching: typed GET/POST, domain invalidation, in-flight races, deadline and fresh auth.");
 
         async Task<bool> IsMoodCachedAsync()
@@ -130,13 +149,25 @@ internal static class SdkResponseCacheChecks
                 if (MediaDeadline is { } deadline)
                     response.Headers.Add("Mizon-Cache-Until", deadline.ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture));
             }
-            if (path == "/Musics/MusicViewTrend")
+            if (path is "/Musics/MusicViewTrend" or "/Musics/MusicViewHistory")
             {
                 var period = request.RequestUri.Query.EndsWith("yearly", StringComparison.Ordinal) ? "yearly" : "daily";
                 response.Content.Dispose();
                 response.Content = new StringContent($$$"""
                     {"content":{"period":"{{{period}}}","buckets":[{"startUtc":"2026-12-04T00:00:00Z","views":3}],"total":3,"plays":8,"comments":1,"asOfUtc":"2026-12-04T01:02:03Z"}}
                     """, Encoding.UTF8, "application/json");
+                response.Headers.Add("Mizon-Cache-Until", DateTimeOffset.UtcNow.AddSeconds(30).ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture));
+            }
+            else if (path is "/Musics/MusicCommentInsights" or "/Musics/MusicListeningInsights" or "/Musics/MusicPulseInsights")
+            {
+                var json = path switch
+                {
+                    "/Musics/MusicCommentInsights" => """{"content":{"total":6,"replies":3,"timed":1}}""",
+                    "/Musics/MusicListeningInsights" => """{"content":{"plays":8,"listeners":5,"latestPlayUtc":"2026-12-04T01:00:00Z"}}""",
+                    _ => """{"content":{"sampleCount":0,"averageBpm":null}}"""
+                };
+                response.Content.Dispose();
+                response.Content = new StringContent(json, Encoding.UTF8, "application/json");
                 response.Headers.Add("Mizon-Cache-Until", DateTimeOffset.UtcNow.AddSeconds(30).ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture));
             }
             return response;

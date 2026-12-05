@@ -16,6 +16,8 @@ public enum ClientCacheDomain
     Following = 1 << 7,
     Relationships = 1 << 8,
     Identity = 1 << 9,
+    MusicViewHistory = 1 << 10,
+    MusicListening = 1 << 11,
 }
 
 internal sealed class ClientCacheVersions

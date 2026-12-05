@@ -5,7 +5,7 @@ public sealed class MusicPlayOperation : MizonApiRequest<MusicPlayRequest, Music
     public MusicPlayOperation(MusicPlayRequest request) : base(HttpMethod.POST, Endpoints.Musics.MusicPlay, request)
     {
         ClientCacheStrategy = ClientCacheStrategy.Disabled;
-        InvalidatedCacheDomains = ClientCacheDomain.Following | ClientCacheDomain.MusicCounters;
+        InvalidatedCacheDomains = ClientCacheDomain.Following | ClientCacheDomain.MusicCounters | ClientCacheDomain.MusicListening;
         RequestJsonTypeInfo = FollowingActivitiesJsonContext.Default.BaseApiRequestMusicPlayRequest;
         ResponseJsonTypeInfo = FollowingActivitiesJsonContext.Default.BaseApiResponseMusicPlayResponse;
     }

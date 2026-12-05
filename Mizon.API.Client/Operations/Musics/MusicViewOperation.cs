@@ -7,6 +7,6 @@ public sealed class MusicViewOperation : MizonApiRequest<Requests.Musics.MusicVi
         RequestJsonTypeInfo = FollowingActivitiesJsonContext.Default.BaseApiRequestMusicViewRequest;
         ResponseJsonTypeInfo = FollowingActivitiesJsonContext.Default.BaseApiResponseMusicViewResponse;
         ClientCacheStrategy = ClientCacheStrategy.Disabled;
-        InvalidatedCacheDomains = ClientCacheDomain.MusicCounters;
+        InvalidatedCacheDomains = ClientCacheDomain.MusicCounters | ClientCacheDomain.MusicViewHistory;
     }
 }
