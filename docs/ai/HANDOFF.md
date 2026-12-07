@@ -1,5 +1,10 @@
 # SDK handoff
 
+The existing album and singer GET operations now deserialize optional
+discovery card metadata for WinUI, including duration, localized genre
+and performer public IDs. Their cache varies by account, session and track
+and retains the 12-second SDK limit with the server deadline applied.
+
 ## Independent track insight reads — 2026-12-05
 
 The typed view-history, comment, listening and pulse GET operations have

@@ -91,8 +91,18 @@ internal static class OperationChecks
             responseJson: """{"content":{"MusicLyricLines":[{"text":"سلام دنیا","startTimeInMilliseconds":1000,"MusicLyricLineWords":[{"Text":"سلام","StartTimeInMilliseconds":1100,"endTimeInMilliseconds":1500}]}]},"error":null}""");
         Ensure(lyric.MusicLyricLines[0].MusicLyricLineWords[0].Text == "سلام" && lyric.MusicLyricLines[0].MusicLyricLineWords[0].EndTimeInMilliseconds == 1500, "Nested lyric response/case-insensitive JSON failed.");
         await CheckAsync(api, handler, new MusicContributorsOperation(new() { MusicPublicId = Id }), "/Musics/MusicContributors", "GET", $"?MusicPublicId={PublicId}");
-        await CheckAsync(api, handler, new MusicAlbumMusicsOperation(new() { MusicPublicId = Id }), "/Musics/MusicAlbumMusics", "GET", $"?MusicPublicId={PublicId}");
-        await CheckAsync(api, handler, new MusicContributorMusicsOperation(new() { MusicPublicId = Id }), "/Musics/MusicContributorMusics", "GET", $"?MusicPublicId={PublicId}");
+        var albumOperation = new MusicAlbumMusicsOperation(new() { MusicPublicId = Id });
+        var artistOperation = new MusicContributorMusicsOperation(new() { MusicPublicId = Id });
+        const string card = """{"content":{"musics":[{"title":"Fixture","durationSeconds":193.5,"genreTitle":"Pop","persianGenreTitle":"پاپ","contributors":[{"isVocal":true}]}]}}""";
+        var albumCards = await CheckAsync(api, handler, albumOperation, "/Musics/MusicAlbumMusics", "GET", $"?MusicPublicId={PublicId}", responseJson: card);
+        var artistCards = await CheckAsync(api, handler, artistOperation, "/Musics/MusicContributorMusics", "GET", $"?MusicPublicId={PublicId}", responseJson: card);
+        Ensure(albumCards.Musics.Single() is { DurationSeconds: 193.5, GenreTitle: "Pop", PersianGenreTitle: "پاپ" } &&
+            artistCards.Musics.Single().Contributors is [{ IsVocal: true }], "Both rails deserialize the additive discovery card metadata.");
+        var legacy = await CheckAsync(api, handler, new MusicAlbumMusicsOperation(new() { MusicPublicId = OtherId }),
+            "/Musics/MusicAlbumMusics", "GET", $"?MusicPublicId={OtherPublicId}",
+            responseJson: """{"content":{"musics":[{"title":"Legacy"}]}}""");
+        Ensure(legacy.Musics.Single() is { DurationSeconds: null, GenreTitle: null },
+            "Legacy servers still yield valid related track cards.");
         await CheckAsync(api, handler, new MusicGenreTypesOperation(new()), "/Musics/MusicGenreTypes", "GET");
         await CheckAsync(api, handler, new MusicCommentsOperation(new() { MusicPublicId = Id }), "/Musics/MusicComments", "GET", $"?MusicPublicId={PublicId}");
         await CheckAsync(api, handler, new MusicCommentsOperation(new() { MusicPublicId = Id, MusicCommentPublicId = OtherId }), "/Musics/MusicComments", "GET", $"?MusicPublicId={PublicId}&MusicCommentPublicId={OtherPublicId}");
