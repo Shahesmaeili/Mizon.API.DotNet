@@ -8,7 +8,7 @@ public sealed class MusicStoriesOperation : MizonApiRequest<MusicStoriesRequest,
     public MusicStoriesOperation(MusicStoriesRequest request) : base(HttpMethod.GET, Endpoints.Stories.MusicStories, request)
     {
         ClientCacheStrategy = ClientCacheStrategy.Enabled;
-        MaximumClientCacheDuration = TimeSpan.FromSeconds(3);
+        MaximumClientCacheDuration = TimeSpan.FromSeconds(15);
         RequireServerCacheDeadline = true;
         CacheDependencies = ClientCacheDomain.Stories | ClientCacheDomain.Profiles | ClientCacheDomain.Relationships;
         RequestQueryString = $"?MusicPublicId={request.MusicPublicId:D}";

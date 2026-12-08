@@ -5,7 +5,7 @@ public sealed class MusicLikeOperation : MizonApiRequest<MusicLikeRequest, Music
     public MusicLikeOperation(MusicLikeRequest request) : base(HttpMethod.POST, Endpoints.Musics.MusicLike, request)
     {
         ClientCacheStrategy = ClientCacheStrategy.Disabled;
-        InvalidatedCacheDomains = ClientCacheDomain.MusicCounters | ClientCacheDomain.Following;
+        InvalidatedCacheDomains = ClientCacheDomain.MusicCounters | ClientCacheDomain.MusicLikes | ClientCacheDomain.Following;
         RequestJsonTypeInfo = MusicFeaturesJsonContext.Default.BaseApiRequestMusicLikeRequest;
         ResponseJsonTypeInfo = MusicFeaturesJsonContext.Default.BaseApiResponseMusicLikeResponse;
     }

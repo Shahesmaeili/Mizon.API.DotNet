@@ -6,7 +6,7 @@ public sealed class StoriesOperation : MizonApiRequest<StoriesRequest, StoriesRe
     public StoriesOperation() : base(HttpMethod.GET, Endpoints.Stories.List, new())
     {
         ClientCacheStrategy = ClientCacheStrategy.Enabled;
-        MaximumClientCacheDuration = TimeSpan.FromSeconds(3);
+        MaximumClientCacheDuration = TimeSpan.FromSeconds(15);
         RequireServerCacheDeadline = true;
         CacheDependencies = ClientCacheDomain.Stories | ClientCacheDomain.Profiles | ClientCacheDomain.Relationships;
         RequestQueryString = string.Empty;

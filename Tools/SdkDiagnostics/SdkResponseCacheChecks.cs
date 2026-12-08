@@ -9,6 +9,7 @@ using Mizon.API.Client.Operations.Clients;
 using Mizon.API.Client.Operations.Media;
 using Mizon.API.Client.Operations.Musics;
 using Mizon.API.Client.Requests.Media;
+using Mizon.API.Client.Operations.Stories;
 
 internal static class SdkResponseCacheChecks
 {
@@ -100,6 +101,7 @@ internal static class SdkResponseCacheChecks
             (await api.SendRequestAsync(listening)).IsFromCache && (await api.SendRequestAsync(comments)).IsFromCache,
             "a view invalidates view periods while comments and plays stay cached");
         Console.WriteLine("PASS SDK read caching: typed GET/POST, domain invalidation, in-flight races, deadline and fresh auth.");
+        await TrackReadsAsync();
 
         async Task<bool> IsMoodCachedAsync()
         {
@@ -107,6 +109,63 @@ internal static class SdkResponseCacheChecks
             await api.SendRequestAsync(mood);
             return (await api.SendRequestAsync(mood)).IsFromCache && transport.MoodRequests == 1;
         }
+    }
+
+    private static async Task TrackReadsAsync()
+    {
+        using var transport = new CacheHandler();
+        using var http = new HttpClient(transport);
+        using var memory = new MemoryCache(new MemoryCacheOptions());
+        var language = "en-US";
+        using var api = new MizonApi(http, memory, ownsHttpClient: false, languageProvider: () => language);
+        api.SetToken("track-cache-account");
+        var album = new MusicAlbumMusicsOperation(new() { MusicPublicId = Id });
+        var artist = new MusicContributorMusicsOperation(new() { MusicPublicId = Id });
+        var list = new StoriesOperation();
+        var rail = new MusicStoriesOperation(new() { MusicPublicId = Id });
+        var detail = new StoryDetailsOperation(new() { StoryPublicId = Id });
+        Require(!(await api.SendRequestAsync(rail)).IsFromCache && !(await api.SendRequestAsync(rail)).IsFromCache
+            && !(await api.SendRequestAsync(album)).IsFromCache && !(await api.SendRequestAsync(album)).IsFromCache,
+            "track catalogs and stories respect a server bypass without a deadline");
+
+        transport.TrackDeadline = DateTimeOffset.UtcNow.AddMinutes(3);
+        await api.SendRequestAsync(album);
+        await api.SendRequestAsync(artist);
+        await api.SendRequestAsync(list);
+        await api.SendRequestAsync(rail);
+        await api.SendRequestAsync(detail);
+        Require((await api.SendRequestAsync(album)).IsFromCache && (await api.SendRequestAsync(artist)).IsFromCache
+            && (await api.SendRequestAsync(list)).IsFromCache && (await api.SendRequestAsync(rail)).IsFromCache
+            && (await api.SendRequestAsync(detail)).IsFromCache, "each repeated track or story read hits local memory");
+
+        await api.SendRequestAsync(new MusicViewOperation(new() { MusicPublicId = Id }));
+        await api.SendRequestAsync(new MusicPlayOperation(new() { MusicPublicId = Id, PlaybackPublicId = Guid.NewGuid() }));
+        Require((await api.SendRequestAsync(album)).IsFromCache && (await api.SendRequestAsync(artist)).IsFromCache,
+            "track view and play writes preserve album and artist entries");
+        await api.SendRequestAsync(new MusicLikeOperation(new() { MusicPublicId = Id, Liked = true }));
+        Require(!(await api.SendRequestAsync(album)).IsFromCache && !(await api.SendRequestAsync(artist)).IsFromCache
+            && (await api.SendRequestAsync(rail)).IsFromCache, "a music like invalidates both catalog lists without touching stories");
+
+        await api.SendRequestAsync(new StoryLikeOperation(new() { StoryPublicId = Id, Liked = true }));
+        Require((await api.SendRequestAsync(rail)).IsFromCache && (await api.SendRequestAsync(list)).IsFromCache
+            && !(await api.SendRequestAsync(detail)).IsFromCache, "a story like changes details without invalidating either list");
+        await api.SendRequestAsync(new StoryViewOperation(new() { StoryPublicId = Id }));
+        Require(!(await api.SendRequestAsync(rail)).IsFromCache && !(await api.SendRequestAsync(list)).IsFromCache
+            && !(await api.SendRequestAsync(detail)).IsFromCache, "viewing a story invalidates the client's list flags and details");
+        await api.SendRequestAsync(new StoryCreateOperation(new() { ContentMediaPublicId = Id, StoryContentTypePublicId = Id }));
+        Require(!(await api.SendRequestAsync(rail)).IsFromCache && !(await api.SendRequestAsync(list)).IsFromCache,
+            "creating a story invalidates both story lists");
+
+        language = "fa-IR";
+        Require(!(await api.SendRequestAsync(rail)).IsFromCache, "the story cache separates languages");
+        api.SetToken("another-track-cache-account");
+        Require(!(await api.SendRequestAsync(rail)).IsFromCache && (await api.SendRequestAsync(rail)).IsFromCache,
+            "the story cache separates authenticated sessions");
+        transport.TrackDeadline = DateTimeOffset.UtcNow.AddSeconds(-1);
+        var other = new MusicStoriesOperation(new() { MusicPublicId = Guid.NewGuid() });
+        Require(!(await api.SendRequestAsync(other)).IsFromCache && !(await api.SendRequestAsync(other)).IsFromCache,
+            "entries are keyed by track and an expired deadline never repopulates memory");
+        Console.WriteLine("PASS SDK track reads: catalog hits survive opening tracks, scoped dependencies, session separation and absolute deadlines.");
     }
 
     private sealed class CacheHandler : HttpMessageHandler
@@ -121,6 +180,7 @@ internal static class SdkResponseCacheChecks
         public bool FailWrite { get; set; }
         public string? LibraryEncoding { get; private set; }
         public DateTimeOffset? MediaDeadline { get; set; }
+        public DateTimeOffset? TrackDeadline { get; set; }
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
@@ -147,6 +207,12 @@ internal static class SdkResponseCacheChecks
             {
                 response.Headers.CacheControl = new CacheControlHeaderValue { Private = true, NoStore = true };
                 if (MediaDeadline is { } deadline)
+                    response.Headers.Add("Mizon-Cache-Until", deadline.ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture));
+            }
+            if (path is "/Musics/MusicAlbumMusics" or "/Musics/MusicContributorMusics" or "/Stories/Stories" or "/Stories/MusicStories" or "/Stories/StoryDetails")
+            {
+                response.Headers.CacheControl = new CacheControlHeaderValue { Private = true, NoStore = true };
+                if (TrackDeadline is { } deadline)
                     response.Headers.Add("Mizon-Cache-Until", deadline.ToUnixTimeMilliseconds().ToString(CultureInfo.InvariantCulture));
             }
             if (path is "/Musics/MusicViewTrend" or "/Musics/MusicViewHistory")

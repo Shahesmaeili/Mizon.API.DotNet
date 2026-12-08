@@ -2,8 +2,12 @@
 
 The existing album and singer GET operations now deserialize optional
 discovery card metadata for WinUI, including duration, localized genre
-and performer public IDs. Their cache varies by account, session and track
-and retains the 12-second SDK limit with the server deadline applied.
+and performer public IDs. Album cards stay in SDK memory up to 2 minutes
+and singer cards up to 1 minute. Story lists use 15 seconds and details use
+8 seconds. These reads require a server cache deadline and vary by session,
+device, language and request. Music views and plays leave album and singer
+cards cached. Music likes invalidate both. Story views and creation refresh
+the private lists and details. Story likes only invalidate details.
 
 ## Independent track insight reads — 2026-12-05
 

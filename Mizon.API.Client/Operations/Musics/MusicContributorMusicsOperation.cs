@@ -5,8 +5,9 @@ public sealed class MusicContributorMusicsOperation : MizonApiRequest<MusicContr
     public MusicContributorMusicsOperation(MusicContributorMusicsRequest request) : base(HttpMethod.GET, Endpoints.Musics.MusicContributorMusics, request)
     {
         ClientCacheStrategy = ClientCacheStrategy.Enabled;
-        MaximumClientCacheDuration = TimeSpan.FromSeconds(12);
-        CacheDependencies = ClientCacheDomain.MusicContent | ClientCacheDomain.MusicCounters | ClientCacheDomain.Profiles;
+        MaximumClientCacheDuration = TimeSpan.FromMinutes(1);
+        RequireServerCacheDeadline = true;
+        CacheDependencies = ClientCacheDomain.MusicContent | ClientCacheDomain.MusicLikes | ClientCacheDomain.Profiles;
         RequestQueryString = $"?MusicPublicId={request.MusicPublicId:D}";
         RequestJsonTypeInfo = MusicCatalogJsonContext.Default.BaseApiRequestMusicContributorMusicsRequest;
         ResponseJsonTypeInfo = MusicCatalogJsonContext.Default.BaseApiResponseMusicTabMusicsResponse;

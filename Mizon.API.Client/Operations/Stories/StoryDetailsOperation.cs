@@ -8,9 +8,9 @@ public sealed class StoryDetailsOperation : MizonApiRequest<StoryRequest, StoryR
     public StoryDetailsOperation(StoryRequest request) : base(HttpMethod.GET, Endpoints.Stories.StoryDetails, request)
     {
         ClientCacheStrategy = ClientCacheStrategy.Enabled;
-        MaximumClientCacheDuration = TimeSpan.FromSeconds(2);
+        MaximumClientCacheDuration = TimeSpan.FromSeconds(8);
         RequireServerCacheDeadline = true;
-        CacheDependencies = ClientCacheDomain.Stories | ClientCacheDomain.Profiles | ClientCacheDomain.Relationships | ClientCacheDomain.MusicContent;
+        CacheDependencies = ClientCacheDomain.Stories | ClientCacheDomain.StoryEngagement | ClientCacheDomain.Profiles | ClientCacheDomain.Relationships | ClientCacheDomain.MusicContent;
         RequestJsonTypeInfo = StoryPlaybackJsonContext.Default.BaseApiRequestStoryRequest;
         RequestQueryString = $"?StoryPublicId={request.StoryPublicId:D}";
         ResponseJsonTypeInfo = StoryPlaybackJsonContext.Default.BaseApiResponseStoryResponse;
