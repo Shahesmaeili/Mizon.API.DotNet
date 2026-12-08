@@ -19,6 +19,15 @@ The GitHub repository is [Shahesmaeili/Mizon.API.DotNet](https://github.com/Shah
 
 Both production projects target `net11.0`, declare `IsAotCompatible`, and currently declare package version `1.1.6`. Do not automatically increment or publish NuGet packages merely because a source commit is requested. App-specific UI and EF/database behavior do not belong in these libraries. `global.json` selects .NET SDK 11.0.100 with patch roll-forward; SignalR.Client, Caching.Memory and Extensions.Http use 11.0.0.
 
+## ARM64 verification
+
+Production SDK packages target architecture-neutral net11.0. Build the
+solution with -p:Platform=ARM64 and validate the Windows win-arm64
+and Linux linux-arm64 consumer restore graphs. Use a NativeAOT SDK
+consumer to validate the supported API and serialization paths. Check the
+runtime architecture and any native assets in the final consumer application
+before deployment.
+
 ## Related repositories
 
 - [Mizon.Server.API](https://github.com/Shahesmaeili/Mizon.Server.API): routes, middleware, operation execution and business operations. Server request/response models live under `Mizon.Server.Logic`; coordinate wire-compatible changes with this SDK.

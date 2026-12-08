@@ -10,17 +10,27 @@ EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
+		Debug|ARM64 = Debug|ARM64
 		Release|Any CPU = Release|Any CPU
+		Release|ARM64 = Release|ARM64
 	EndGlobalSection
 	GlobalSection(ProjectConfigurationPlatforms) = postSolution
 		{55020EDA-D3FC-419B-AC60-0D030B47992D}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{55020EDA-D3FC-419B-AC60-0D030B47992D}.Debug|ARM64.ActiveCfg = Debug|ARM64
 		{55020EDA-D3FC-419B-AC60-0D030B47992D}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{55020EDA-D3FC-419B-AC60-0D030B47992D}.Debug|ARM64.Build.0 = Debug|ARM64
 		{55020EDA-D3FC-419B-AC60-0D030B47992D}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{55020EDA-D3FC-419B-AC60-0D030B47992D}.Release|ARM64.ActiveCfg = Release|ARM64
 		{55020EDA-D3FC-419B-AC60-0D030B47992D}.Release|Any CPU.Build.0 = Release|Any CPU
+		{55020EDA-D3FC-419B-AC60-0D030B47992D}.Release|ARM64.Build.0 = Release|ARM64
 		{D3BA4EFD-5066-4E9A-8BAE-60B4567E63BD}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{D3BA4EFD-5066-4E9A-8BAE-60B4567E63BD}.Debug|ARM64.ActiveCfg = Debug|ARM64
 		{D3BA4EFD-5066-4E9A-8BAE-60B4567E63BD}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{D3BA4EFD-5066-4E9A-8BAE-60B4567E63BD}.Debug|ARM64.Build.0 = Debug|ARM64
 		{D3BA4EFD-5066-4E9A-8BAE-60B4567E63BD}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{D3BA4EFD-5066-4E9A-8BAE-60B4567E63BD}.Release|ARM64.ActiveCfg = Release|ARM64
 		{D3BA4EFD-5066-4E9A-8BAE-60B4567E63BD}.Release|Any CPU.Build.0 = Release|Any CPU
+		{D3BA4EFD-5066-4E9A-8BAE-60B4567E63BD}.Release|ARM64.Build.0 = Release|ARM64
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

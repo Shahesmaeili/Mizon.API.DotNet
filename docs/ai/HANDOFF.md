@@ -1,5 +1,13 @@
 # SDK handoff
 
+## ARM64 consumers — 2026-12-08
+
+Both production packages remain AnyCPU. The Visual Studio ARM64 configuration
+and a Windows ARM64 NativeAOT SDK diagnostics publish were verified. The same
+diagnostics passed on the x64 NativeAOT executable with dynamic code and JSON
+reflection disabled. A Linux ARM64 consumer publish and the Windows ARM64
+benchmarks build also completed. ARM64 execution requires a suitable host.
+
 The existing album and singer GET operations now deserialize optional
 discovery card metadata for WinUI, including duration, localized genre
 and performer public IDs. Album cards stay in SDK memory up to 2 minutes

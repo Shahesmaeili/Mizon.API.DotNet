@@ -11,7 +11,8 @@
 		<Authors>AliShahesmaeili</Authors>
 		<Description>Implementation of Mizon API client in .NET</Description>
 		<PackageTags>Mizon, Client</PackageTags>
-		<Platforms>AnyCPU;x64</Platforms>
+		<Platforms>AnyCPU;x64;ARM64</Platforms>
+		<PlatformTarget>AnyCPU</PlatformTarget>
 	</PropertyGroup>
 
 	<ItemGroup>
