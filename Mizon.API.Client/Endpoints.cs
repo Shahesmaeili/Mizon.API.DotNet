@@ -29,6 +29,7 @@ public static class Endpoints
         public const string ConfirmSession = $"{CLIENTS_CONTROLER}/ConfirmSession";
         public const string ClientProfile = $"{CLIENTS_CONTROLER}/ClientProfile";
         public const string FollowingActivities = $"{CLIENTS_CONTROLER}/FollowingActivities";
+        public const string WindowsExplorerMenu = $"{CLIENTS_CONTROLER}/WindowsExplorerMenu";
     }
 
 

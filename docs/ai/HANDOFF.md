@@ -1,5 +1,12 @@
 # SDK handoff
 
+## Windows Explorer context menu
+
+WindowsExplorerMenuOperation retrieves an ordered, localized list of
+key/title/route/logo entries for the authenticated account. SDK cache entries
+are isolated by session and language and expire within 45 seconds, capped by
+the server deadline. The response uses source-generated JSON.
+
 ## ARM64 consumers — 2026-12-08
 
 Both production packages remain AnyCPU. The Visual Studio ARM64 configuration

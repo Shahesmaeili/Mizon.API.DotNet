@@ -33,6 +33,7 @@ internal static class OperationChecks
         await CheckAsync(api, handler, new LogoutOperation(new()), "/Clients/Logout", "POST");
         await CheckAsync(api, handler, new LogoutOperation(new()), "/Clients/Logout", "POST");
         await CheckAsync(api, handler, new MeOperation(new()), "/Clients/Me", "GET");
+        await CheckExplorerMenuAsync();
         await CheckAsync(api, handler, new ClientMoodTypesOperation(new()), "/Clients/ClientMoodTypes", "GET");
         Ensure((await api.SendRequestAsync(new ClientMoodTypesOperation(new()))).IsFromCache,
             "Reopening the mood catalog uses the authenticated SDK cache.");
@@ -180,6 +181,34 @@ internal static class OperationChecks
         Console.WriteLine("PASS: all checked built-in operations (including artist profile, tracks and follow); GET routing, auth, request/response metadata, nested JSON, logout repeat and streamed search with reflection disabled.");
     }
 
+    private static async Task CheckExplorerMenuAsync()
+    {
+        const string path = "/Clients/WindowsExplorerMenu";
+        const string persian = """{"content":{"items":[{"key":"music","title":"موسیقی","route":"mizon://music","logo":"music"}]}}""";
+        const string english = """{"content":{"items":[{"key":"music","title":"Music","route":"mizon://music","logo":"music"}]}}""";
+        using var handler = new OperationHandler { CacheUntil = DateTimeOffset.UtcNow.AddSeconds(30) };
+        using var http = new HttpClient(handler);
+        using var cache = new MemoryCache(new MemoryCacheOptions());
+        var language = "fa-IR";
+        using var api = new MizonApi(http, cache, ownsHttpClient: false, () => language);
+        api.SetToken("explorer-menu-fixture-a");
+
+        var operation = new WindowsExplorerMenuOperation();
+        var menu = await CheckAsync(api, handler, operation, path, "GET", responseJson: persian);
+        var hit = await api.SendRequestAsync(operation);
+        Ensure(menu.Items is [{ Key: "music", Title: "موسیقی", Route: "mizon://music", Logo: "music" }]
+            && hit.IsFromCache && handler.CallCount == 1, "Explorer menu requires generated metadata and caches only fresh replies.");
+        language = "en-US";
+        Ensure((await CheckAsync(api, handler, operation, path, "GET", responseJson: english)).Items[0].Title == "Music",
+            "A language change must not reuse the Explorer cache.");
+        api.SetToken("explorer-menu-fixture-b");
+        handler.CacheUntil = null;
+        Ensure((await CheckAsync(api, handler, operation, path, "GET", responseJson: """{"content":{"items":[]}}""")).Items.Length == 0,
+            "An account change must not reuse the Explorer menu cache.");
+        await CheckAsync(api, handler, operation, path, "GET");
+        Console.WriteLine("PASS: Explorer menu contract, required cache deadline, language and session partitioning.");
+    }
+
     private static async Task CheckDeviceSessionsAsync(MizonApi api, OperationHandler handler)
     {
         var operation = new ClientSessionsOperation(new());
@@ -241,6 +270,7 @@ internal static class OperationChecks
         public int CallCount { get; private set; }
         public HttpStatusCode Status { get; set; } = HttpStatusCode.OK;
         public bool Revoked { get; set; }
+        public DateTimeOffset? CacheUntil { get; set; }
         public Action? BeforeResponse { get; set; }
 
         public void Expect(string path, string method, string query, bool authorized, string response, Action<JsonElement>? bodyCheck = null)
@@ -271,6 +301,8 @@ internal static class OperationChecks
                 Content = new StringContent(_response, Encoding.UTF8, _path == "/Search/Global" ? "application/x-ndjson" : "application/json")
             };
             if (Revoked) response.Headers.Add("Mizon-Session-Revoked", "1");
+            if (CacheUntil is { } deadline)
+                response.Headers.Add("Mizon-Cache-Until", deadline.ToUnixTimeMilliseconds().ToString(System.Globalization.CultureInfo.InvariantCulture));
             return response;
         }
     }
