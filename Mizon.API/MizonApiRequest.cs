@@ -45,6 +45,7 @@ public class MizonApiRequest<TApiRequest, TApiResponse>
     // POST is cacheable only when the operation is explicitly read-only.
     protected internal bool IsReadOnlyPost { get; init; }
     protected internal bool RequireServerCacheDeadline { get; init; }
+    protected internal bool CoalesceCacheMisses { get; init; }
     protected internal ClientCacheDomain CacheDependencies { get; init; }
     protected internal ClientCacheDomain InvalidatedCacheDomains { get; init; }
     protected internal object? Token { get; init; }

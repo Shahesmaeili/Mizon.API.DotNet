@@ -213,7 +213,7 @@ public sealed class MediaDownloader
         // A cache hit still returns the final path to progressive consumers.
         if (IsCompleteFile(finalPath, info.FileSize))
         {
-            _peers?.ObserveCachedMedia(info);
+            if (info.PeerManifestLookupAllowed != false) _peers?.ObserveCachedMedia(info);
             // File already fully downloaded and present in cache.
             // Yield a final DownloadChunk so callers receive the local path immediately.
             var fi = new FileInfo(finalPath);
@@ -417,7 +417,7 @@ public sealed class MediaDownloader
     private async ValueTask<VerifiedMediaManifest?> GetVerifiedManifestAsync(Responses.Media.MediaResponse media,
         CancellationToken cancellationToken)
     {
-        if (_peers is null || media.FileHash is not { Length: 64 } || media.FileSize <= 0)
+        if (_peers is null || media.PeerManifestLookupAllowed == false || media.FileHash is not { Length: 64 } || media.FileSize <= 0)
             return null;
         using var lookup = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         lookup.CancelAfter(TimeSpan.FromSeconds(2));

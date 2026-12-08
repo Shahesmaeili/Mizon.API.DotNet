@@ -1,5 +1,16 @@
 # SDK handoff
 
+## Media and track read optimization — 2026-12-09
+
+Concurrent identical Media, MusicFile, Music, MusicComments, MusicViewHistory
+and MusicStemMix reads wait for a single cacheable reply within the same cache
+scope. Waiters keep their own cancellation. Noncacheable responses are fetched
+independently. Media and MusicFile use a 60-second SDK cap and MusicStemMix uses
+a two-minute cap, all bounded by the server deadline. When media metadata says
+`peerManifestLookupAllowed` is false, the downloader skips peer lookups for
+cold downloads and cached media. Older servers omitting the hint keep the
+existing behavior. The matching server cache policy and field were published in `d974369`.
+
 ## Windows Explorer context menu
 
 WindowsExplorerMenuOperation retrieves an ordered, localized list of

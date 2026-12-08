@@ -5,6 +5,7 @@ public sealed class MusicOperation : MizonApiRequest<MusicRequest, MusicResponse
     public MusicOperation(MusicRequest request) : base(HttpMethod.GET, Endpoints.Musics.MUSIC, request)
     {
         ClientCacheStrategy = ClientCacheStrategy.Enabled;
+        CoalesceCacheMisses = true;
         MaximumClientCacheDuration = TimeSpan.FromSeconds(7);
         CacheDependencies = ClientCacheDomain.MusicContent | ClientCacheDomain.MusicCounters;
         RequestQueryString = $"?MusicPublicId={request.MusicPublicId:D}";

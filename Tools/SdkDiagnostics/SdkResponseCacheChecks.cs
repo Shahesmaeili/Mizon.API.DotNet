@@ -102,6 +102,7 @@ internal static class SdkResponseCacheChecks
             "a view invalidates view periods while comments and plays stay cached");
         Console.WriteLine("PASS SDK read caching: typed GET/POST, domain invalidation, in-flight races, deadline and fresh auth.");
         await TrackReadsAsync();
+        await CoalescedMediaAsync();
 
         async Task<bool> IsMoodCachedAsync()
         {
@@ -109,6 +110,56 @@ internal static class SdkResponseCacheChecks
             await api.SendRequestAsync(mood);
             return (await api.SendRequestAsync(mood)).IsFromCache && transport.MoodRequests == 1;
         }
+    }
+
+    private static async Task CoalescedMediaAsync()
+    {
+        using var transport = new CacheHandler { PauseMediaRead = true, MediaDeadline = DateTimeOffset.UtcNow.AddMinutes(1) };
+        using var http = new HttpClient(transport);
+        using var memory = new MemoryCache(new MemoryCacheOptions());
+        using var api = new MizonApi(http, memory);
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        api.SetToken("synthetic-session-coalescing");
+        var media = new MediaOperation(new() { MediaPublicId = Id });
+        var first = api.SendRequestAsync(media, stop.Token).AsTask();
+        await transport.ReadStarted.Task.WaitAsync(stop.Token);
+        var pending = Enumerable.Range(0, 15).Select(_ => api.SendRequestAsync(media, stop.Token).AsTask()).ToArray();
+        using var abandoned = new CancellationTokenSource();
+        var cancelled = api.SendRequestAsync(media, abandoned.Token).AsTask();
+        abandoned.Cancel();
+        Require((await cancelled.WaitAsync(stop.Token)).Error?.Code == 105, "a queued cancellation does not cancel the active reader");
+
+        var independent = new MediaOperation(new() { MediaPublicId = Guid.NewGuid() });
+        Require((await api.SendRequestAsync(independent, stop.Token)).IsSuccess && transport.MediaRequests == 2,
+            "a different media key reads while the first key is held");
+        transport.ReleaseRead.TrySetResult();
+        var responses = await Task.WhenAll(pending.Prepend(first));
+        Require(responses.All(item => item.IsSuccess) && responses.Count(item => item.IsFromCache) == 15
+            && transport.MediaRequests == 2, "sixteen duplicate cold reads send one HTTP request for their key");
+
+        transport.MediaDeadline = null;
+        var signed = new MediaOperation(new() { MediaPublicId = Guid.NewGuid() });
+        var uncached = await Task.WhenAll(api.SendRequestAsync(signed, stop.Token).AsTask(),
+            api.SendRequestAsync(signed, stop.Token).AsTask());
+        Require(uncached.All(item => item is { IsSuccess: true, IsFromCache: false }) && transport.MediaRequests == 4,
+            "a noncacheable reply is never reused by waiters");
+
+        using var cancelledProducerTransport = new CacheHandler
+        {
+            PauseMediaRead = true,
+            MediaDeadline = DateTimeOffset.UtcNow.AddMinutes(1)
+        };
+        using var cancelledProducerHttp = new HttpClient(cancelledProducerTransport);
+        using var otherApi = new MizonApi(cancelledProducerHttp, memory);
+        using var producerCancellation = new CancellationTokenSource();
+        otherApi.SetToken("synthetic-other-session");
+        var producer = otherApi.SendRequestAsync(media, producerCancellation.Token).AsTask();
+        await cancelledProducerTransport.ReadStarted.Task.WaitAsync(stop.Token);
+        var survivor = otherApi.SendRequestAsync(media, stop.Token).AsTask();
+        producerCancellation.Cancel();
+        Require((await producer).Error?.Code == 105 && (await survivor).IsSuccess && cancelledProducerTransport.MediaRequests == 2,
+            "a cancelled producer hands the key to another reader instead of poisoning it");
+        Console.WriteLine("PASS SDK cold media burst: 16 reads -> 1 HTTP request, plus cancellation, distinct keys and no-store handling.");
     }
 
     private static async Task TrackReadsAsync()
@@ -173,10 +224,12 @@ internal static class SdkResponseCacheChecks
         private readonly ConcurrentDictionary<string, int> _requests = new(StringComparer.Ordinal);
         public int LibraryRequests => _requests.GetValueOrDefault("/Musics/MusicLibrary");
         public int MoodRequests => _requests.GetValueOrDefault("/Clients/ClientMoodTypes");
+        public int MediaRequests => _requests.GetValueOrDefault("/Medias/Media");
         public int Writes => _requests.GetValueOrDefault("/Musics/MusicPlaylistCreate");
         public TaskCompletionSource ReadStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource ReleaseRead { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public bool PauseLibraryRead { get; set; }
+        public bool PauseMediaRead { get; set; }
         public bool FailWrite { get; set; }
         public string? LibraryEncoding { get; private set; }
         public DateTimeOffset? MediaDeadline { get; set; }
@@ -195,6 +248,12 @@ internal static class SdkResponseCacheChecks
                     ReadStarted.TrySetResult();
                     await ReleaseRead.Task.WaitAsync(cancellationToken);
                 }
+            }
+            if (path == "/Medias/Media" && PauseMediaRead)
+            {
+                PauseMediaRead = false;
+                ReadStarted.TrySetResult();
+                await ReleaseRead.Task.WaitAsync(cancellationToken);
             }
             if (path == "/Musics/MusicPlaylistCreate" && FailWrite)
                 throw new HttpRequestException("Synthetic lost response after write");

@@ -57,6 +57,17 @@ internal static partial class MediaChecks
         Check((await File.ReadAllBytesAsync(await available.DownloadToCacheAsync(info, origin))).SequenceEqual(data)
             && resumeHandler.Requests == 9, "A corrupt resumed prefix is trimmed at the last verified piece");
         await VerifyPriorityWithoutRangesAsync(root, data, origin, info, manifest);
+
+        using var disabledHandler = new MediaHandler(data);
+        using var disabledClient = new HttpClient(disabledHandler);
+        var disabledPeers = new TestPeers(manifest);
+        var direct = new MediaDownloader(disabledClient, Path.Combine(root, "peer-disabled"), disabledPeers);
+        info.PeerManifestLookupAllowed = false;
+        var directPath = await direct.DownloadToCacheAsync(info, origin);
+        Check((await File.ReadAllBytesAsync(directPath)).SequenceEqual(data) && disabledPeers.ManifestReads == 0,
+            "A server that disables manifest lookup transfers bytes directly without a peer request");
+        Check(await direct.DownloadToCacheAsync(info, origin) == directPath && disabledPeers.CachedNotifications == 0,
+            "The same hint also suppresses cached-media manifest publication probes");
     }
 
     private static async Task VerifyPriorityWithoutRangesAsync(string root, byte[] data, Uri origin,
@@ -178,10 +189,17 @@ internal static partial class MediaChecks
     private sealed class TestPeers(VerifiedMediaManifest manifest, params VerifiedMediaPieceCache[] nodes) : IMediaPeerSource
     {
         public int Hits { get; private set; }
+        public int ManifestReads { get; private set; }
+        public int CachedNotifications { get; private set; }
         public bool CorruptFirst { get; init; }
 
         public ValueTask<VerifiedMediaManifest?> GetManifestAsync(MediaResponse media, CancellationToken cancellationToken)
-            => ValueTask.FromResult<VerifiedMediaManifest?>(manifest);
+        {
+            ManifestReads++;
+            return ValueTask.FromResult<VerifiedMediaManifest?>(manifest);
+        }
+
+        public void ObserveCachedMedia(MediaResponse media) => CachedNotifications++;
 
         public async ValueTask<bool> TryReadPieceAsync(VerifiedMediaManifest media, int index, Memory<byte> destination,
             CancellationToken cancellationToken)

@@ -6,12 +6,12 @@ public sealed class MusicStemMixOperation : MizonApiRequest<MusicStemMixRequest,
         : base(HttpMethod.GET, Endpoints.Musics.MusicStemMix, request)
     {
         ClientCacheStrategy = ClientCacheStrategy.Enabled;
-        MaximumClientCacheDuration = TimeSpan.FromMinutes(1);
+        CoalesceCacheMisses = true;
+        MaximumClientCacheDuration = TimeSpan.FromMinutes(2);
+        RequireServerCacheDeadline = true;
         CacheDependencies = ClientCacheDomain.MusicContent;
         RequestQueryString = $"?MusicPublicId={request.MusicPublicId:D}";
         RequestJsonTypeInfo = MusicPlaybackJsonContext.Default.BaseApiRequestMusicStemMixRequest;
         ResponseJsonTypeInfo = MusicPlaybackJsonContext.Default.BaseApiResponseMusicStemMixResponse;
-        // MemoryCache does not accept a zero relative expiration. Keep this very short,
-        // because a new analysis may make stems available while the app is open.
     }
 }

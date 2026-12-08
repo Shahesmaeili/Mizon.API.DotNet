@@ -22,6 +22,7 @@ public sealed class MizonApi : IDisposable
     private readonly bool _ownsHttpClient;
     private readonly Func<string>? _languageProvider;
     private readonly ClientCacheVersions _cacheVersions = new();
+    private readonly Dictionary<ResponseCacheKey, ReadGate> _readGates = new();
     private readonly CancellationTokenSource _lifetimeCancellation = new();
     private readonly CancellationToken _lifetimeToken;
     private SessionState _session = new(null, Interlocked.Increment(ref _nextCacheScope));
@@ -125,6 +126,9 @@ public sealed class MizonApi : IDisposable
     {
         var callerToken = cancellationToken.GetValueOrDefault();
         var attemptedWrite = ClientCacheDomain.None;
+        ReadGate? gate = null;
+        var enteredGate = false;
+        ResponseCacheKey cacheKey = default;
         try
         {
             ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
@@ -152,7 +156,7 @@ public sealed class MizonApi : IDisposable
                 && cacheDuration > TimeSpan.Zero;
             var dependencies = mizonApiRequest.CacheDependencies | ClientCacheDomain.Identity;
             var version = useCache ? _cacheVersions.Capture(dependencies) : 0;
-            var cacheKey = useCache
+            cacheKey = useCache
                 ? new ResponseCacheKey(session.CacheScope, device?.CacheScope ?? 0, version, dependencies,
                     cacheDuration, mizonApiRequest.RequireServerCacheDeadline,
                     language is { Length: > 0 } ? language : _httpClient.DefaultRequestHeaders.AcceptLanguage.ToString(),
@@ -162,11 +166,28 @@ public sealed class MizonApi : IDisposable
             if (useCache && _memoryCache.TryGetValue<CachedResponse<Response>>(cacheKey, out var cached) && cached is not null)
                 return new BaseApiResponse<Response> { Content = cached.Content, IsFromCache = true };
 
+            using var requestLifetime = CreateRequestLifetime(callerToken, mizonApiRequest.CallTimeoutDuration);
+            // Join only explicitly opted-in GETs and recheck the cache after the first
+            // request finishes. A failed, cancelled or noncacheable reply is never shared.
+            if (isGet && useCache && mizonApiRequest.CoalesceCacheMisses && RentReadGate(cacheKey) is { } pending)
+            {
+                gate = pending;
+                await gate.Semaphore.WaitAsync(requestLifetime.Token).ConfigureAwait(false);
+                enteredGate = true;
+                requestLifetime.Token.ThrowIfCancellationRequested();
+                if (_memoryCache.TryGetValue<CachedResponse<Response>>(cacheKey, out cached) && cached is not null)
+                    return new BaseApiResponse<Response> { Content = cached.Content, IsFromCache = true };
+                if (gate.Bypass)
+                {
+                    enteredGate = false;
+                    gate.Semaphore.Release();
+                }
+            }
+
             using var request = CreateRequest(isGet ? System.Net.Http.HttpMethod.Get : System.Net.Http.HttpMethod.Post,
                 endpoint, mizonApiRequest.NeedAuthorized, session, device, language);
             if (requestBytes is not null)
                 request.Content = CreateContent(requestBytes, mizonApiRequest.CompressionMethod);
-            using var requestLifetime = CreateRequestLifetime(callerToken, mizonApiRequest.CallTimeoutDuration);
             attemptedWrite = mizonApiRequest.InvalidatedCacheDomains;
             using var httpResponse = await _httpClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, requestLifetime.Token).ConfigureAwait(false);
             if (httpResponse.StatusCode == HttpStatusCode.Unauthorized)
@@ -197,6 +218,10 @@ public sealed class MizonApi : IDisposable
                 var lifetime = GetCacheLifetime(httpResponse, cacheDuration, mizonApiRequest.RequireServerCacheDeadline);
                 if (lifetime > TimeSpan.Zero)
                     _memoryCache.Set(cacheKey, new CachedResponse<Response>(response.Content), lifetime);
+                else if (enteredGate)
+                    // Waiters may now fetch independently. Do not serialize an
+                    // entire batch when the server prohibits storing its reply.
+                    gate!.Bypass = true;
             }
             return response;
         }
@@ -241,7 +266,45 @@ public sealed class MizonApi : IDisposable
             // A write may have committed before its response failed or the
             // caller cancelled. Older reads cannot re-enter its generation.
             _cacheVersions.Invalidate(attemptedWrite);
+            if (gate is not null)
+            {
+                if (enteredGate) gate.Semaphore.Release();
+                ReturnReadGate(cacheKey, gate);
+            }
         }
+    }
+
+    private ReadGate? RentReadGate(ResponseCacheKey key)
+    {
+        lock (_readGates)
+        {
+            if (!_readGates.TryGetValue(key, out var gate))
+            {
+                // Leave unrelated keys independent and bound the number of active gates.
+                if (_readGates.Count >= 128) return null;
+                _readGates.Add(key, gate = new());
+            }
+            gate.Users++;
+            return gate;
+        }
+    }
+
+    private void ReturnReadGate(ResponseCacheKey key, ReadGate gate)
+    {
+        lock (_readGates)
+        {
+            if (--gate.Users != 0) return;
+            _readGates.Remove(key);
+            gate.Semaphore.Dispose();
+        }
+    }
+
+    private sealed class ReadGate
+    {
+        internal readonly SemaphoreSlim Semaphore = new(1, 1);
+        internal int Users;
+        // Accessed only by the holder of Semaphore.
+        internal bool Bypass;
     }
 
     private static TimeSpan GetCacheLifetime(HttpResponseMessage response, TimeSpan limit, bool requireDeadline)

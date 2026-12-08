@@ -12,4 +12,6 @@ public sealed class MediaResponse : IApiResponse
     public string StoragePath { get; set; } = null!;
     // Category is provided by server (e.g. images, videos, music, others)
     public string Category { get; set; } = null!;
+    // Older servers omit this hint. Only an explicit false suppresses a peer lookup.
+    public bool? PeerManifestLookupAllowed { get; set; }
 }

@@ -5,11 +5,11 @@ public sealed class MusicCommentsOperation : MizonApiRequest<MusicCommentsReques
     public MusicCommentsOperation(MusicCommentsRequest request) : base(HttpMethod.GET, Endpoints.Musics.MusicComments, request)
     {
         ClientCacheStrategy = ClientCacheStrategy.Enabled;
-        MaximumClientCacheDuration = TimeSpan.FromSeconds(5);
+        CoalesceCacheMisses = true;
+        MaximumClientCacheDuration = TimeSpan.FromSeconds(8);
         CacheDependencies = ClientCacheDomain.MusicComments | ClientCacheDomain.Profiles | ClientCacheDomain.MusicContent;
         RequestJsonTypeInfo = MusicCommentsJsonContext.Default.BaseApiRequestMusicCommentsRequest;
-        // یک کامنت تازه باید بلافاصله marker خودش را روی waveform نشان بدهد.
-        // پاسخ این endpoint به‌دلیل درج هم‌زمان کاربر cache نمی‌شود.
+        // Comment mutations invalidate the cached discussion and waveform markers.
         RequestQueryString = $"?MusicPublicId={request.MusicPublicId:D}"
             + (request.MusicCommentPublicId is Guid commentId ? $"&MusicCommentPublicId={commentId:D}" : string.Empty)
             + (request.ParentMusicCommentPublicId is Guid parent ? $"&ParentMusicCommentPublicId={parent:D}" : string.Empty)

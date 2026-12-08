@@ -7,6 +7,7 @@ public sealed class MusicViewHistoryOperation : MizonApiRequest<MusicViewTrendRe
         if (request.MusicPublicId == Guid.Empty || request.Period is not ("daily" or "monthly" or "yearly"))
             throw new ArgumentException("Specify a track and a supported view period.", nameof(request));
         ClientCacheStrategy = ClientCacheStrategy.Enabled;
+        CoalesceCacheMisses = true;
         MaximumClientCacheDuration = TimeSpan.FromSeconds(15);
         RequireServerCacheDeadline = true;
         CacheDependencies = ClientCacheDomain.MusicContent | ClientCacheDomain.MusicViewHistory;
