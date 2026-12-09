@@ -1,5 +1,11 @@
 # SDK handoff
 
+## Acoustic song recognition — 2026-12-09
+
+`MizonSocket.RecognizeMusicAsync` uses the existing authenticated SignalR
+connection for duplex fingerprint batches and live ranked track snapshots.
+See the [SDK contract](tasks/2026-12-09-audio-recognition.md).
+
 ## Media and track read optimization — 2026-12-09
 
 Concurrent identical Media, MusicFile, Music, MusicComments, MusicViewHistory

@@ -4,10 +4,12 @@ using System.Net.Sockets;
 using System.Net.WebSockets;
 using System.Text;
 using System.Text.Json;
+using System.Runtime.CompilerServices;
 using System.Threading.Channels;
 using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.Extensions.Caching.Memory;
 using Mizon.API;
+using Mizon.API.AudioFingerprinting;
 
 internal static class SocketChecks
 {
@@ -45,6 +47,7 @@ internal static class SocketChecks
         Ensure(server.ConnectionCount == 1, "Concurrent starts establish one connection.");
         Ensure(socket.OnlineClients is { Count: 2, Revision: 4 }, "Online count bootstraps after a live handshake.");
         Ensure(await socket.GetOnlineFollowerCountAsync(token) == 1, "Follower count is a typed authenticated hub invocation.");
+        await CheckRecognitionAsync(socket, token);
         var onlineUpdate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         socket.OnlineClientsChanged += (_, _) =>
         {
@@ -133,6 +136,35 @@ internal static class SocketChecks
         }
         catch (ObjectDisposedException) { }
         Console.WriteLine("Socket checks passed: protocol metadata, concurrent lifecycle, navigation, reconnect, token refresh, and disposal.");
+    }
+
+    private static async Task CheckRecognitionAsync(MizonSocket socket, CancellationToken token)
+    {
+        var recognized = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var ended = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var scores = new List<int>();
+        await foreach (var update in socket.RecognizeMusicAsync(UploadAsync(), token))
+        {
+            scores.Add(update.Matches.Length);
+            if (update.Status == "searching")
+            {
+                Ensure(!ended.Task.IsCompleted && update.Matches is [{ Title: "Original" }, { Title: "Remix" }],
+                    "The duplex SDK returns both ranked results before the last upload.");
+                recognized.TrySetResult();
+            }
+        }
+        Ensure(scores.SequenceEqual([0, 2, 2]) && ended.Task.IsCompleted, "Generated JSON carries live and final snapshots.");
+
+        async IAsyncEnumerable<AudioFingerprintBatch> UploadAsync([EnumeratorCancellation] CancellationToken cancellation = default)
+        {
+            try
+            {
+                yield return new(0, [8_589_934_593UL], [1]);
+                await recognized.Task.WaitAsync(cancellation);
+                yield return new(1, [9UL], [40]);
+            }
+            finally { ended.TrySetResult(); }
+        }
     }
 
     private static string CreateToken(Guid id) => "e30." + Convert.ToBase64String(Encoding.UTF8.GetBytes($"{{\"sub\":\"{id:D}\"}}"))
@@ -253,6 +285,7 @@ internal static class SocketChecks
             private (string Id, string Json)? _heldPresence;
             public volatile bool HoldNextAccountPresence;
             private (string Id, string Json)? _heldAccountPresence;
+            private (string Id, string Upload)? _recognition;
             public TaskCompletionSource ReleaseHandshake { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
             public string ConnectionId => connectionId;
             public string? Language { get; init; }
@@ -292,9 +325,23 @@ internal static class SocketChecks
                             }
 
                             if (!root.TryGetProperty("target", out var target))
+                            {
+                                if (_recognition is { } recognition)
+                                    await ProcessRecognitionAsync(root, recognition, cancellationToken);
                                 continue;
+                            }
                             var name = target.GetString()!;
                             var arguments = root.GetProperty("arguments");
+                            if (name == "RecognizeMusic")
+                            {
+                                Ensure(root.GetProperty("type").GetInt32() == 4 && arguments.GetArrayLength() == 1 &&
+                                    arguments[0].GetInt32() == AudioFingerprintExtractor.Version,
+                                    "SDK uses one streaming invocation with a separate upload stream.");
+                                var recognitionId = root.GetProperty("invocationId").GetRawText();
+                                _recognition = (recognitionId, root.GetProperty("streamIds")[0].GetString()!);
+                                await SendAsync($$$"""{"type":2,"invocationId":{{{recognitionId}}},"item":{"status":"listening","matches":[]}}""", cancellationToken);
+                                continue;
+                            }
                             if (name is "GetOnlineClientCount" or "GetOnlineFollowerCount")
                             {
                                 var countInvocationId = root.GetProperty("invocationId").GetRawText();
@@ -369,6 +416,29 @@ internal static class SocketChecks
                 }
                 catch (WebSocketException) { }
                 catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested || _socket.State == WebSocketState.Aborted) { }
+            }
+
+            private async Task ProcessRecognitionAsync(JsonElement root, (string Id, string Upload) stream, CancellationToken token)
+            {
+                if (!root.TryGetProperty("invocationId", out var invocation) || invocation.GetString() != stream.Upload)
+                    return;
+                var type = root.GetProperty("type").GetInt32();
+                const string matches = """
+                    [{"musicPublicId":"b943eced-70bc-42bb-8ef0-94c4e1d603ff","title":"Original","positionMilliseconds":1240},
+                    {"musicPublicId":"006a4249-dc31-41cb-98fa-e20a238b7651","title":"Remix","positionMilliseconds":2040}]
+                    """;
+                if (type == 2 && root.GetProperty("item") is var batch && batch.GetProperty("sequence").GetInt32() == 0)
+                {
+                    Ensure(batch.GetProperty("hashes")[0].GetUInt64() == 8_589_934_593UL && batch.GetProperty("frames")[0].GetInt32() == 1,
+                        "SDK sends the complete 34-bit hash and frame through generated JSON.");
+                    await SendAsync($$$"""{"type":2,"invocationId":{{{stream.Id}}},"item":{"status":"searching","matches":{{{matches}}}}}""", token);
+                }
+                else if (type == 3)
+                {
+                    _recognition = null;
+                    await SendAsync($$$"""{"type":2,"invocationId":{{{stream.Id}}},"item":{"status":"completed","matches":{{{matches}}}}}""", token);
+                    await SendAsync($$"""{"type":3,"invocationId":{{stream.Id}}}""", token);
+                }
             }
 
             private Task SendEventAsync(string target, string arguments, CancellationToken cancellationToken) =>
