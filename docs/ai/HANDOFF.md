@@ -1,5 +1,11 @@
 # SDK handoff
 
+## Timed music file structure — 2026-12-09
+
+MusicFileStructuresOperation supplies the Windows waveform's source-derived
+sections with bilingual tags and catalog colors. See the
+[SDK contract and cache policy](tasks/2026-12-09-music-file-structures.md).
+
 ## Acoustic song recognition — 2026-12-09
 
 `MizonSocket.RecognizeMusicAsync` uses the existing authenticated SignalR

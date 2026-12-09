@@ -80,6 +80,20 @@ internal static class OperationChecks
         await CheckAsync(api, handler, new MusicFileOperation(new() { MusicPublicId = Id }), "/Musics/MusicFile", "GET", $"?MusicPublicId={PublicId}");
         await CheckAsync(api, handler, new MusicStemMixOperation(new() { MusicPublicId = Id }), "/Musics/MusicStemMix", "GET", $"?MusicPublicId={PublicId}");
         await CheckAsync(api, handler, new MusicFileWaveformOperation(new() { MusicFilePublicId = Id }), "/Musics/MusicFileWaveform", "GET", $"?MusicFilePublicId={PublicId}");
+        handler.CacheUntil = DateTimeOffset.UtcNow.AddMinutes(5);
+        var structureOperation = new MusicFileStructuresOperation(new() { MusicFilePublicId = Id });
+        var structures = await CheckAsync(api, handler, structureOperation,
+            "/Musics/MusicFileStructures", "GET", $"?MusicFilePublicId={PublicId}",
+            responseJson: $$$"""{"content":{"musicFilePublicId":"{{{PublicId}}}","segments":[{"typePublicId":"{{{OtherPublicId}}}","title":"chorus","persianTitle":"ترجیع‌بند","accentColorHex":"#E770BB","startTimeInMilliseconds":68520,"endTimeInMilliseconds":89250}]}}""");
+        Ensure(structures.MusicFilePublicId == Id && structures.Segments is
+            [{ TypePublicId: var tagId, Title: "chorus", PersianTitle: "ترجیع‌بند", AccentColorHex: "#E770BB",
+                StartTimeInMilliseconds: 68520, EndTimeInMilliseconds: 89250 }] && tagId == OtherId,
+            "Track structures deserialize the catalog type, localized title, color and exact times.");
+        var structureCalls = handler.CallCount;
+        var cachedStructures = await api.SendRequestAsync(structureOperation);
+        Ensure(cachedStructures.IsFromCache && cachedStructures.Content?.Segments[0].Title == "chorus" &&
+            handler.CallCount == structureCalls, "Track structures reuse a successful, server-deadlined cache response.");
+        handler.CacheUntil = null;
         var suggest = new MusicSuggestionOperation(new() { ExcludeMusicPublicId = Id });
         var draw = await CheckAsync(api, handler, suggest, "/Musics/MusicSuggestion", "GET", $"?ExcludeMusicPublicId={PublicId}",
             responseJson: $$$"""{"content":{"musicPublicId":"{{{OtherId:D}}}","audioMediaPublicId":"{{{PublicId}}}","title":"Fixture","duration":"00:03:18","waveform":[0.2,0.8]}}""");

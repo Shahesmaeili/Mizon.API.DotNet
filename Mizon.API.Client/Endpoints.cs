@@ -45,6 +45,7 @@ public static class Endpoints
     {
         public const string MUSIC = $"{MUSICS_CONTROLER}/Music";
         public const string MusicFileWaveform = $"{MUSICS_CONTROLER}/MusicFileWaveform";
+        public const string MusicFileStructures = $"{MUSICS_CONTROLER}/MusicFileStructures";
         public const string MusicSuggestion = $"{MUSICS_CONTROLER}/MusicSuggestion";
         public const string MusicFile = $"{MUSICS_CONTROLER}/MusicFile";
         public const string MusicStemMix = $"{MUSICS_CONTROLER}/MusicStemMix";
