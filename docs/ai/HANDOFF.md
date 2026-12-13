@@ -1,5 +1,11 @@
 # SDK handoff
 
+## Track playlist insights — 2026-12-13
+
+MusicPlaylistInsightsOperation reads the viewer-scoped playlist count and latest
+track addition. The SDK cache is bounded by the server deadline and playlist,
+relationship and music content dependencies.
+
 ## Timed music file structure — 2026-12-09
 
 MusicFileStructuresOperation supplies the Windows waveform's source-derived

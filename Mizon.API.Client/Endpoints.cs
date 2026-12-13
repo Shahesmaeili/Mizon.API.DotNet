@@ -71,6 +71,7 @@ public static class Endpoints
         public const string MusicViewHistory = $"{MUSICS_CONTROLER}/MusicViewHistory";
         public const string MusicCommentInsights = $"{MUSICS_CONTROLER}/MusicCommentInsights";
         public const string MusicListeningInsights = $"{MUSICS_CONTROLER}/MusicListeningInsights";
+        public const string MusicPlaylistInsights = $"{MUSICS_CONTROLER}/MusicPlaylistInsights";
         public const string MusicPulseInsights = $"{MUSICS_CONTROLER}/MusicPulseInsights";
         public const string MusicLike = $"{MUSICS_CONTROLER}/MusicLike";
         public const string MusicPlaylistDetails = $"{MUSICS_CONTROLER}/MusicPlaylistDetails";

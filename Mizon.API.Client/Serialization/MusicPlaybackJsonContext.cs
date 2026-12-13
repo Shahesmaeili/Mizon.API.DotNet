@@ -17,5 +17,6 @@ namespace Mizon.API.Client.Serialization;
 [JsonSerializable(typeof(BaseApiResponse<MusicViewHistoryResponse>))]
 [JsonSerializable(typeof(BaseApiResponse<MusicCommentInsightsResponse>))]
 [JsonSerializable(typeof(BaseApiResponse<MusicListeningInsightsResponse>))]
+[JsonSerializable(typeof(BaseApiResponse<MusicPlaylistInsightsResponse>))]
 [JsonSerializable(typeof(BaseApiResponse<MusicPulseInsightsResponse>))]
 internal partial class MusicPlaybackJsonContext : JsonSerializerContext;
