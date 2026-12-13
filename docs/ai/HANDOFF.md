@@ -8,7 +8,7 @@ See the [voice rendition handoff](tasks/2026-12-16-track-voice-renditions.md).
 ## Track playlist insights — 2026-12-13
 
 MusicPlaylistInsightsOperation reads the viewer-scoped playlist count and latest
-track addition. The SDK cache is bounded by the server deadline and playlist,
+track addition, with up to five ordered items in Recent. The SDK cache is bounded by the server deadline and playlist,
 relationship and music content dependencies.
 
 ## Timed music file structure — 2026-12-09
