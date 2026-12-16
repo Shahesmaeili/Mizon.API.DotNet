@@ -1,5 +1,10 @@
 # SDK handoff
 
+## Track voice renditions — 2026-12-16
+
+See the [voice rendition handoff](tasks/2026-12-16-track-voice-renditions.md).
+
+
 ## Track playlist insights — 2026-12-13
 
 MusicPlaylistInsightsOperation reads the viewer-scoped playlist count and latest
