@@ -532,6 +532,7 @@ public sealed class MusicListenerPresence
 [JsonSerializable(typeof(ClientWindowPresenceResponse))]
 [JsonSerializable(typeof(ClientAccountPresenceResponse))]
 [JsonSerializable(typeof(OnlineClientCount))]
+[JsonSerializable(typeof(MelodyPitchBatch))]
 [JsonSerializable(typeof(AudioFingerprintBatch))]
 [JsonSerializable(typeof(AudioRecognitionResult))]
 [JsonSerializable(typeof(List<MusicListenerPresence>))]
