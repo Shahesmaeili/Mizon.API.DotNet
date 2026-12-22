@@ -56,6 +56,7 @@ public static class Endpoints
         public const string MusicReactions = $"{MUSICS_CONTROLER}/MusicReactions";
         public const string MusicReactionTypes = $"{MUSICS_CONTROLER}/MusicReactionTypes";
         public const string MusicGenreTypes = $"{MUSICS_CONTROLER}/MusicGenreTypes";
+        public const string MusicAlbumDetails = $"{MUSICS_CONTROLER}/MusicAlbumDetails";
         public const string MusicAlbumMusics = $"{MUSICS_CONTROLER}/MusicAlbumMusics";
         public const string MusicContributorMusics = $"{MUSICS_CONTROLER}/MusicContributorMusics";
         public const string MusicComments = $"{MUSICS_CONTROLER}/MusicComments";
