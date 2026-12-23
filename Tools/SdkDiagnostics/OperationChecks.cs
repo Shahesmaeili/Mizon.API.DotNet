@@ -101,7 +101,6 @@ internal static class OperationChecks
             && draw.Waveform is [0.2f, 0.8f], "The generated suggestion contract lost playback or compact waveform data.");
         await CheckAsync(api, handler, suggest, "/Musics/MusicSuggestion", "GET", $"?ExcludeMusicPublicId={PublicId}");
         await CheckAsync(api, handler, new MusicSuggestionOperation(new()), "/Musics/MusicSuggestion", "GET");
-        await CheckAsync(api, handler, new MusicLyricOperation(new() { MusicPublicId = Id }), "/Musics/MusicLyric", "GET", $"?MusicPublicId={PublicId}");
         var lyricLanguages = await CheckAsync(api, handler, new MusicLyricOperation(new() { MusicPublicId = Id }), "/Musics/MusicLyric", "GET", $"?MusicPublicId={PublicId}",
             responseJson: $$"""{"content":{"originalMusicLyricPublicId":"{{PublicId}}","musicLyricLanguages":[]},"error":null}""");
         Ensure(lyricLanguages.OriginalMusicLyricPublicId == Id, "The original lyric identity did not round-trip.");
