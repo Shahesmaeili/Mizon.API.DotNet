@@ -1,7 +1,8 @@
-﻿namespace Mizon.API.Client.Responses.Musics;
+namespace Mizon.API.Client.Responses.Musics;
 
 public sealed class MusicLyricResponse : IApiResponse
 {
+    public Guid? OriginalMusicLyricPublicId { get; set; }
     public List<MusicLyricLanguageResponse> MusicLyricLanguages { get; set; } = [];
 }
 

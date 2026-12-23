@@ -102,6 +102,10 @@ internal static class OperationChecks
         await CheckAsync(api, handler, suggest, "/Musics/MusicSuggestion", "GET", $"?ExcludeMusicPublicId={PublicId}");
         await CheckAsync(api, handler, new MusicSuggestionOperation(new()), "/Musics/MusicSuggestion", "GET");
         await CheckAsync(api, handler, new MusicLyricOperation(new() { MusicPublicId = Id }), "/Musics/MusicLyric", "GET", $"?MusicPublicId={PublicId}");
+        var lyricLanguages = await CheckAsync(api, handler, new MusicLyricOperation(new() { MusicPublicId = Id }), "/Musics/MusicLyric", "GET", $"?MusicPublicId={PublicId}",
+            responseJson: $$"""{"content":{"originalMusicLyricPublicId":"{{PublicId}}","musicLyricLanguages":[]},"error":null}""");
+        Ensure(lyricLanguages.OriginalMusicLyricPublicId == Id, "The original lyric identity did not round-trip.");
+
         var lyric = await CheckAsync(api, handler, new MusicLyricLineOperation(new() { MusicLyricPublicId = Id }), "/Musics/MusicLyricLine", "GET", $"?MusicLyricPublicId={PublicId}",
             responseJson: """{"content":{"MusicLyricLines":[{"text":"سلام دنیا","startTimeInMilliseconds":1000,"MusicLyricLineWords":[{"Text":"سلام","StartTimeInMilliseconds":1100,"endTimeInMilliseconds":1500}]}]},"error":null}""");
         Ensure(lyric.MusicLyricLines[0].MusicLyricLineWords[0].Text == "سلام" && lyric.MusicLyricLines[0].MusicLyricLineWords[0].EndTimeInMilliseconds == 1500, "Nested lyric response/case-insensitive JSON failed.");
