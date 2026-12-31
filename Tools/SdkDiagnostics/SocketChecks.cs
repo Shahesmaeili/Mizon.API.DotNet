@@ -48,6 +48,7 @@ internal static class SocketChecks
         Ensure(socket.OnlineClients is { Count: 2, Revision: 4 }, "Online count bootstraps after a live handshake.");
         Ensure(await socket.GetOnlineFollowerCountAsync(token) == 1, "Follower count is a typed authenticated hub invocation.");
         await CheckRecognitionAsync(socket, token);
+        await CheckMessengerAsync(socket, clientId, token);
         var onlineUpdate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         socket.OnlineClientsChanged += (_, _) =>
         {
@@ -169,6 +170,33 @@ internal static class SocketChecks
 
     private static string CreateToken(Guid id) => "e30." + Convert.ToBase64String(Encoding.UTF8.GetBytes($"{{\"sub\":\"{id:D}\"}}"))
         .TrimEnd('=').Replace('+', '-').Replace('/', '_') + ".signature";
+
+    private static async Task CheckMessengerAsync(MizonSocket socket, Guid me, CancellationToken token)
+    {
+        var peer = TestHub.ListenerId;
+        var id = Guid.NewGuid();
+        var echo = new TaskCompletionSource<DirectMessage>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var media = new TaskCompletionSource<byte[]>(TaskCreationOptions.RunContinuationsAsynchronously);
+        socket.MessengerMessage += m => echo.TrySetResult(m);
+        socket.MessengerMedia += (call, bytes) => { if (call == id) media.TrySetResult(bytes); };
+        Ensure((await socket.MessengerInboxAsync(false, token)) is [{ Pinned: true } p] && p.PeerId == peer, "Pinned inbox.");
+        var sent = await socket.MessengerSendAsync(peer, id, "سلام", token);
+        Ensure(sent == await echo.Task.WaitAsync(token) && sent.SenderId == me && sent.MessageId == id && sent.Text == "سلام",
+            "The message acknowledgement matches the real-time echo.");
+        Ensure((await socket.MessengerHistoryAsync(peer, cancellation: token)).Length == 0, "History is typed.");
+        Ensure(await socket.MessengerTypingAsync(peer, true, token) && await socket.MessengerReadAsync(peer, 1, token)
+            && await socket.MessengerPinAsync(peer, true, token) && await socket.MessengerCallAsync(peer, id, "invite", true, token),
+            "Accepted messenger commands.");
+        byte[] packet = new byte[18000];
+        packet[0] = 2;
+        await socket.MessengerMediaAsync(id, packet, token);
+        var received = await media.Task.WaitAsync(token);
+        Ensure(packet.AsSpan().SequenceEqual(received), "Video packet survives JSON transport.");
+        try { await socket.MessengerSendAsync(me, id, "self", token); throw new InvalidDataException(); }
+        catch (ArgumentException) { }
+        try { await socket.MessengerInboxAsync(false, new CancellationToken(true)); throw new InvalidDataException(); }
+        catch (OperationCanceledException) { }
+    }
 
     private static void Ensure(bool condition, string message)
     {
@@ -332,6 +360,25 @@ internal static class SocketChecks
                             }
                             var name = target.GetString()!;
                             var arguments = root.GetProperty("arguments");
+                            if (name == "MessengerMedia")
+                            {
+                                await SendEventAsync(name, $"{arguments[0].GetRawText()},{arguments[1].GetRawText()}", cancellationToken);
+                                continue;
+                            }
+                            if (name.StartsWith("Messenger", StringComparison.Ordinal))
+                            {
+                                var requestId = root.GetProperty("invocationId").GetRawText();
+                                var reply = name switch
+                                {
+                                    "MessengerInbox" => $$"""[{"peerId":"{{ListenerId}}","displayName":"test","pinned":true}]""",
+                                    "MessengerHistory" => "[]",
+                                    "MessengerSend" => $$"""{"senderId":"{{clientId}}","recipientId":"{{ListenerId}}","messageId":{{arguments[1].GetRawText()}},"sequence":1,"text":{{arguments[2].GetRawText()}}}""",
+                                    _ => "true"
+                                };
+                                if (name == "MessengerSend") await SendEventAsync("MessengerMessage", reply, cancellationToken);
+                                await SendAsync($$"""{"type":3,"invocationId":{{requestId}},"result":{{reply}}}""", cancellationToken);
+                                continue;
+                            }
                             if (name == "RecognizeMusic")
                             {
                                 Ensure(root.GetProperty("type").GetInt32() == 4 && arguments.GetArrayLength() == 1 &&
@@ -372,7 +419,6 @@ internal static class SocketChecks
                                 await Invocations.Writer.WriteAsync(invocation, cancellationToken);
                                 continue;
                             }
-                            await Invocations.Writer.WriteAsync(invocation, cancellationToken);
                             if (name == "SetWindowPresence")
                             {
                                 var response = new ClientWindowPresenceResponse
@@ -382,15 +428,19 @@ internal static class SocketChecks
                                 };
                                 var json = JsonSerializer.Serialize(response, WindowPresenceTestJsonContext.Default.ClientWindowPresenceResponse);
                                 var presenceInvocationId = root.GetProperty("invocationId").GetRawText();
-                                if (HoldNextPresence)
+                                bool wasHeld = HoldNextPresence;
+                                if (wasHeld)
                                 {
                                     HoldNextPresence = false;
                                     _heldPresence = (presenceInvocationId, json);
                                 }
-                                else
+                                // A diagnostic reader may release a held request as soon as it sees the invocation.
+                                await Invocations.Writer.WriteAsync(invocation, cancellationToken);
+                                if (!wasHeld)
                                     await CompletePresenceAsync(presenceInvocationId, json, cancellationToken);
                                 continue;
                             }
+                            await Invocations.Writer.WriteAsync(invocation, cancellationToken);
                             if (name == "JoinEntity")
                             {
                                 _entityId = arguments[1].GetGuid();

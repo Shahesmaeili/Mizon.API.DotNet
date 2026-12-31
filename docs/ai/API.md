@@ -1,5 +1,10 @@
 # Required read cache review
 
+Messenger uses the authenticated SignalR connection exclusively. Inbox,
+history, presence and receipts are live. Commands and call packets never enter
+the SDK HTTP cache. Refresh the inbox when the transport reconnects and
+reconcile history by sequence. Use a stable client message ID for retries.
+
 Each SDK operation must declare whether its server route is an audited read
 or a write. GETs are eligible only after that review. A read-only POST sets
 `IsReadOnlyPost` explicitly and uses a small uncompressed JSON body. Choose

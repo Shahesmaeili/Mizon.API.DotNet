@@ -1,5 +1,9 @@
 # SDK handoff
 
+## Direct Messenger — 2026-12-31
+
+See [authenticated conversations and calls](tasks/2026-12-31-direct-messenger.md).
+
 ## Track voice renditions — 2026-12-16
 
 See the [voice rendition handoff](tasks/2026-12-16-track-voice-renditions.md).

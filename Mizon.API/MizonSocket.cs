@@ -82,6 +82,7 @@ public sealed partial class MizonSocket : IAsyncDisposable
 
         _subscriptions =
         [
+            .. SubscribeMessenger(),
             _hubConnection.On<ClientWindowPresenceResponse>("WindowPresenceChanged", ApplyWindowPresence),
             _hubConnection.On<ClientAccountPresenceResponse>("AccountPresenceChanged", ApplyAccountPresenceEvent),
             _hubConnection.On("SessionsChanged", () => SessionsChanged?.Invoke(this, EventArgs.Empty)),
@@ -532,6 +533,10 @@ public sealed class MusicListenerPresence
 [JsonSerializable(typeof(ClientWindowPresenceResponse))]
 [JsonSerializable(typeof(ClientAccountPresenceResponse))]
 [JsonSerializable(typeof(OnlineClientCount))]
+[JsonSerializable(typeof(MessengerPeer[]))]
+[JsonSerializable(typeof(DirectMessage[]))]
+[JsonSerializable(typeof(DirectMessage))]
+[JsonSerializable(typeof(byte[]))]
 [JsonSerializable(typeof(MelodyPitchBatch))]
 [JsonSerializable(typeof(AudioFingerprintBatch))]
 [JsonSerializable(typeof(AudioRecognitionResult))]
