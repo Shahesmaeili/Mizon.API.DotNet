@@ -440,6 +440,12 @@ public sealed partial class MizonSocket : IAsyncDisposable
             MusicListenerRemoved = null;
             WindowPresenceChanged = null;
             AccountPresenceChanged = null;
+            MessengerMessage = null;
+            MessengerChanged = null;
+            MessengerPresence = null;
+            MessengerTyping = null;
+            MessengerCall = null;
+            MessengerMedia = null;
             SessionsChanged = null;
             SessionRevoked = null;
             NewSessionUnconfirmed = null;
