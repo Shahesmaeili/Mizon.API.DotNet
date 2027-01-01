@@ -3,7 +3,12 @@ using Microsoft.AspNetCore.SignalR.Client;
 namespace Mizon.API;
 
 public sealed record MessengerPeer(Guid PeerId, string DisplayName, Guid? ProfileMediaId, bool Online, int Unread, bool Pinned,
-    long LastSequence, long ReadThrough, long PeerReadThrough);
+    long LastSequence, long ReadThrough, long PeerReadThrough)
+{
+    public DateTimeOffset? LastSeen { get; init; }
+    // Aggregate supplied once on the first inbox row. Older servers omit it.
+    public long UnreadOutsideInbox { get; init; }
+}
 public sealed record DirectMessage(long Sequence, Guid MessageId, Guid SenderId, Guid RecipientId, string Text, DateTimeOffset SentAt);
 public sealed record DirectCall(Guid PeerId, Guid CallId, string State, bool Video);
 
@@ -76,6 +81,12 @@ public sealed partial class MizonSocket
         if (me != MessengerAccountId || connection != _hubConnection.ConnectionId)
             throw new OperationCanceledException("Messenger connection changed.", cancellation);
         return value ?? throw new InvalidDataException("Missing messenger response.");
+    }
+
+    public Task<MessengerPeer[]> MessengerShareTargetsAsync(int offset, CancellationToken cancellation = default)
+    {
+        if (offset is < 0 or > 1000000 || offset % 24 != 0) throw new ArgumentOutOfRangeException(nameof(offset));
+        return MessengerInvokeAsync<MessengerPeer[]>("MessengerShareTargets", null, [offset], cancellation);
     }
 
     public Task<MessengerPeer[]> MessengerInboxAsync(bool seed = false, CancellationToken cancellation = default)
